@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { applyFilterPipeline, defaultFilters } from "../../filter/index.mjs";
 import { fetchLiveSocial, friendlyFetchError } from "./social-fetcher";
 import { matchInstrumentPost } from "../alerts/alert-matching";
+import TagRows from "../insights/tag-rows";
+import { postSummary, tagFinancialText } from "../insights/tagging";
 import {
   DEFAULT_SOCIAL_SETTINGS,
   latestPostIdByHandle,
@@ -105,6 +107,7 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
   const [hydrated, setHydrated] = useState(false);
   const [autoInfo, setAutoInfo] = useState<{ lastChecked: string; newCount: number } | null>(null);
   const [highlightPostId, setHighlightPostId] = useState<string | null>(null);
+  const [selectedPostId, setSelectedPostId] = useState<string | null>(null);
   const fetchingRef = useRef(false);
   const settingsRef = useRef(settings);
   const accountsRef = useRef(accounts);
@@ -126,7 +129,10 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setSettingsOpen(false);
+      if (event.key === "Escape") {
+        setSettingsOpen(false);
+        setSelectedPostId(null);
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -138,6 +144,11 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
     [pipelinePosts, selectedAccount],
   );
   const visiblePosts = filteredPosts.slice(0, visibleCount);
+  const selectedPost = selectedPostId ? posts.find((post) => post.id === selectedPostId) ?? null : null;
+  const insightsByPost = useMemo(
+    () => new Map(posts.map((post) => [post.id, { tags: tagFinancialText(post.text, 5).rows, summary: postSummary(post.text) }])),
+    [posts],
+  );
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -412,12 +423,18 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
       {visiblePosts.length === 0 ? (
         <div className="empty-state">没有可显示的帖子。请更换账号或刷新数据。</div>
       ) : (
-        <section className="social-grid" aria-label="帖子列表">
+        <section className="social-grid compact-grid" aria-label="帖子列表">
           {visiblePosts.map((post) => {
             const account = accountById(post.accountId);
             const linkedIndicators = INDICATOR_LINKS.filter((target) => matchInstrumentPost(post, target.id).length > 0);
+            const insights = insightsByPost.get(post.id);
             return (
-              <article id={`social-post-${post.id}`} className={`social-card${highlightPostId === post.id ? " highlighted" : ""}`} key={post.id}>
+              <article
+                id={`social-post-${post.id}`}
+                className={`social-card compact${highlightPostId === post.id ? " highlighted" : ""}`}
+                key={post.id}
+                onClick={() => setSelectedPostId(post.id)}
+              >
                 <header className="social-card-head">
                   <span className="account-avatar" style={{ backgroundColor: account?.color ?? "#31566a" }} aria-hidden="true">{account?.initials ?? post.handle.slice(0, 2).toUpperCase()}</span>
                   <div className="social-author">
@@ -426,15 +443,9 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
                   </div>
                   <time dateTime={post.createdAt} title={post.createdAt}>{formatSocialTime(post.createdAt)}</time>
                 </header>
-                <p className="social-text">{post.text}</p>
-                {post.mediaUrls.length > 0 && <div className="social-media-note">含 {post.mediaUrls.length} 个媒体附件</div>}
-                <footer className="social-card-foot">
-                  <span className="social-metrics" aria-label="互动数据">
-                    <span title="点赞">♥ {formatCompactMetric(post.likeCount)}</span>
-                    <span title="回复">↩ {formatCompactMetric(post.replyCount)}</span>
-                    <span title="转发">⇄ {formatCompactMetric(post.repostCount)}</span>
-                    <span title="浏览">◉ {formatCompactMetric(post.viewCount)}</span>
-                  </span>
+                <TagRows rows={insights?.tags ?? []} dense />
+                <footer className="social-card-foot compact">
+                  <span className="social-card-hint">点击卡片查看 Summary / 原文 →</span>
                   <div className="social-card-links">
                     {linkedIndicators.map((target) => (
                       <a
@@ -442,11 +453,11 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
                         className="indicator-jump"
                         href={`${target.href}?alert=${encodeURIComponent(post.id)}`}
                         title={`在 ${target.label} Indicator 的 Alert 中查看这条帖子`}
+                        onClick={(event) => event.stopPropagation()}
                       >
                         ← {target.label} Indicator
                       </a>
                     ))}
-                    <a href={post.url} target="_blank" rel="noreferrer">查看原帖 ↗</a>
                   </div>
                 </footer>
               </article>
@@ -603,6 +614,71 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
           </div>
         </div>
       )}
+
+      {selectedPost && (() => {
+        const account = accountById(selectedPost.accountId);
+        const insights = insightsByPost.get(selectedPost.id);
+        const linkedIndicators = INDICATOR_LINKS.filter((target) => matchInstrumentPost(selectedPost, target.id).length > 0);
+        return (
+          <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedPostId(null); }}>
+            <div className="modal-card post-detail-card" role="dialog" aria-modal="true" aria-labelledby="post-detail-title">
+              <div className="modal-head">
+                <div className="post-detail-author">
+                  <span className="account-avatar" style={{ backgroundColor: account?.color ?? "#31566a" }} aria-hidden="true">{account?.initials ?? selectedPost.handle.slice(0, 2).toUpperCase()}</span>
+                  <div>
+                    <div className="section-kicker">PERSPECTIVES <span>/</span> SOCIAL MEDIA POST</div>
+                    <h2 id="post-detail-title">{selectedPost.authorName}{account?.verified && <span className="verified-mark" title="X verified"> ✓</span>}</h2>
+                    <p className="post-detail-sub">@{selectedPost.handle}{account ? ` · ${account.role}` : ""} · {formatSocialTime(selectedPost.createdAt)}</p>
+                  </div>
+                </div>
+                <button type="button" className="icon-button" aria-label="关闭帖子详情" onClick={() => setSelectedPostId(null)}>×</button>
+              </div>
+
+              <TagRows rows={insights?.tags ?? []} />
+
+              <section className="post-detail-section">
+                <h3>Summary</h3>
+                {insights?.summary ? (
+                  <p>{insights.summary}</p>
+                ) : (
+                  <p className="post-summary-unavailable">Unavailable <small>（原文不超过 50 字，不生成 Summary）</small></p>
+                )}
+              </section>
+
+              <section className="post-detail-section">
+                <h3>原文</h3>
+                <p className="post-original-text">{selectedPost.text}</p>
+                {selectedPost.mediaUrls.length > 0 && <div className="social-media-note">含 {selectedPost.mediaUrls.length} 个媒体附件</div>}
+              </section>
+
+              <div className="post-detail-meta">
+                <span>♥ 点赞 {formatCompactMetric(selectedPost.likeCount)}</span>
+                <span>↩ 回复 {formatCompactMetric(selectedPost.replyCount)}</span>
+                <span>⇄ 转发 {formatCompactMetric(selectedPost.repostCount)}</span>
+                <span>◉ 浏览 {formatCompactMetric(selectedPost.viewCount)}</span>
+                {selectedPost.lang && <span>语言 {selectedPost.lang}</span>}
+              </div>
+
+              <div className="post-detail-footer">
+                <a className="btn btn-secondary btn-small" href={selectedPost.url} target="_blank" rel="noreferrer">进入原帖 ↗</a>
+                <div className="post-detail-footer-right">
+                  {linkedIndicators.map((target) => (
+                    <a
+                      key={target.id}
+                      className="indicator-jump"
+                      href={`${target.href}?alert=${encodeURIComponent(selectedPost.id)}`}
+                      onClick={() => setSelectedPostId(null)}
+                    >
+                      ← {target.label} Indicator
+                    </a>
+                  ))}
+                  <button type="button" className="btn btn-primary btn-small" onClick={() => setSelectedPostId(null)}>关闭</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </main>
   );
 }

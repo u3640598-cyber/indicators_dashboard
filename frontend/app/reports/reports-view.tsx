@@ -8,6 +8,8 @@ import {
 } from "./institution-classifier";
 import { parseReportFile } from "./report-file-parser";
 import PdfCanvasViewer from "./pdf-canvas-viewer";
+import TagRows from "../insights/tag-rows";
+import { buildReportFallbackInsights, type ReportInsights } from "../insights/tagging";
 import {
   DEFAULT_REPORT_ENDPOINTS,
   DEFAULT_REPORT_API_SETTINGS,
@@ -59,6 +61,8 @@ function createLibraryReport(
     text: raw.text,
     fileUrl: file?.url ?? null,
     fileKind: file?.kind ?? null,
+    summary: null,
+    tags: null,
     sourceKind,
     sourceLabel,
     url: raw.url ?? null,
@@ -124,6 +128,8 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       text: report.excerpt,
       fileUrl: report.publicFile ? `/indicators_dashboard/${report.publicFile}` : null,
       fileKind: report.publicFile ? "pdf" : "text",
+      summary: report.summary ?? null,
+      tags: report.tags ?? null,
       sourceKind: "demo",
       sourceLabel: "Demo 内置 PDF · 可直接预览",
       url: null,
@@ -167,7 +173,10 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
   const classified = useMemo(() =>
     reports.map((report) => {
       const classification = effectiveIdentification(report, classifyInstitution(report.text, report.fileName ?? ""));
-      return { report, classification };
+      const insights: ReportInsights = report.summary && report.tags
+        ? { summary: report.summary, tags: report.tags, source: "curated" }
+        : buildReportFallbackInsights(report.text);
+      return { report, classification, insights };
     }), [reports]);
 
   const identificationById = useMemo(() => new Map(classified.map((item) => [item.report.id, item.classification])), [classified]);
@@ -510,35 +519,29 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
         <div className="empty-state">没有符合当前筛选条件的报告。请清空搜索/机构筛选，或上传新报告。</div>
       ) : (
         <section className="report-grid" aria-label="报告列表">
-          {visible.map(({ report, classification }) => (
-            <article className="report-card" key={report.id}>
+          {visible.map(({ report, classification, insights }) => (
+            <article className="report-card compact" key={report.id} onClick={() => setSelectedId(report.id)}>
               <div className="report-card-top">
                 <span className="institution-badge" style={{ color: classification.color, borderColor: `${classification.color}55`, backgroundColor: `${classification.color}12` }}>
                   {classification.shortName}
                 </span>
-                <span className={`report-source-pill source-${report.sourceKind}`}>
-                  {report.sourceKind === "demo" ? "Demo" : report.sourceKind === "upload" ? "本次上传" : "API"}
-                </span>
+                <div className="report-card-top-right">
+                  <span className="report-date-mini">{displayDate(report.publishedDate)} · {report.reportType}</span>
+                  <span className={`report-source-pill source-${report.sourceKind}`}>
+                    {report.sourceKind === "demo" ? "Demo PDF" : report.sourceKind === "upload" ? "本次上传" : "API"}
+                  </span>
+                </div>
               </div>
-              <h3>{report.title}</h3>
-              <div className="report-meta">
-                <span>{displayDate(report.publishedDate)}</span>
-                {report.pages !== null && <span>{report.pages} 页</span>}
-                <span>{report.reportType}</span>
-                {report.fileName && <span title={report.fileName}>{report.fileName}</span>}
-              </div>
-              <p className="report-excerpt">{report.excerpt}</p>
-              <div className="report-card-foot">
-                <span className={`confidence-pill${classification.recognized ? " recognized" : ""}`}>
-                  <i aria-hidden="true" style={{ backgroundColor: classification.color }} />
-                  {classification.fromApiMetadata ? "API 标注来源" : classification.recognized ? "自动识别机构" : "未识别机构"}：{classification.name} · {confidenceText(classification)}
-                </span>
+              <h3 title={report.title}>{report.title}</h3>
+              <TagRows rows={insights.tags} dense />
+              <div className="report-card-foot compact">
+                <span className="report-pages-mini">{report.pages !== null ? `${report.pages} 页` : "文本报告"}</span>
                 <div className="report-card-actions">
                   {report.fileKind === "pdf" && report.fileUrl && (
-                    <a className="btn btn-primary btn-small" href={report.fileUrl} target="_blank" rel="noreferrer">打开 PDF ↗</a>
+                    <a className="btn btn-primary btn-small" href={report.fileUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>打开 PDF ↗</a>
                   )}
-                  <button type="button" className="btn btn-secondary btn-small" onClick={() => setSelectedId(report.id)}>
-                    {report.fileKind === "pdf" ? "页内预览与识别依据 →" : "查看文本与识别依据 →"}
+                  <button type="button" className="btn btn-secondary btn-small" onClick={(event) => { event.stopPropagation(); setSelectedId(report.id); }}>
+                    查看详情 →
                   </button>
                 </div>
               </div>
@@ -611,24 +614,30 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                       )}
                     </div>
                   </div>
-                  {selectedItem.classification.evidence.length > 0 && (
-                    <div className="evidence-block">
-                      <span>命中证据</span>
-                      <ul>
-                        {selectedItem.classification.evidence.map((evidence, index) => <li key={`${evidence.slice(0, 20)}-${index}`}>{evidence}</li>)}
-                      </ul>
+                  <div className="report-summary-block">
+                    <div className="report-summary-heading">
+                      <span>REPORT SUMMARY</span>
+                      {selectedItem.insights.source === "auto" && <small>自动提取摘要</small>}
                     </div>
-                  )}
-                  {selectedItem.classification.alternatives.length > 1 && (
-                    <details className="alternatives">
-                      <summary>其他候选机构（{selectedItem.classification.alternatives.length - 1}）</summary>
-                      <ul>
-                        {selectedItem.classification.alternatives.slice(1).map((alternative) => (
-                          <li key={alternative.institutionId}>{alternative.name} · 相对得分 {alternative.score}</li>
+                    {selectedItem.insights.summary.coreView && (
+                      <p className="report-summary-core"><strong>核心观点</strong>{selectedItem.insights.summary.coreView}</p>
+                    )}
+                    {selectedItem.insights.summary.productViews.length > 0 && (
+                      <div className="report-summary-products">
+                        <strong>产品与观点</strong>
+                        <ul>
+                          {selectedItem.insights.summary.productViews.map((view, index) => <li key={`${view.slice(0, 18)}-${index}`}>{view}</li>)}
+                        </ul>
+                      </div>
+                    )}
+                    {selectedItem.insights.summary.customIndices.length > 0 && (
+                      <div className="report-custom-indices" aria-label="机构专门指数读数">
+                        {selectedItem.insights.summary.customIndices.map((item) => (
+                          <div key={item.name}><span>{item.name}：</span><b>{item.value}</b></div>
                         ))}
-                      </ul>
-                    </details>
-                  )}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <dl className="report-facts">
                   <div><dt>发布日期</dt><dd>{displayDate(selectedItem.report.publishedDate)}</dd></div>
@@ -643,7 +652,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                   <p>{selectedItem.report.text.length > 4800 ? `${selectedItem.report.text.slice(0, 4800)}…` : selectedItem.report.text}</p>
                 </details>
                 <div className="report-analysis-foot">
-                  <span>标题、日期、类型为自动提取；机构识别基于本地规则与命中证据。</span>
+                  <span>标题、日期、类型为自动提取；摘要为报告内容提炼，仅供研究参考。</span>
                   <button type="button" className="btn btn-primary" onClick={() => setSelectedId(null)}>关闭</button>
                 </div>
               </aside>
