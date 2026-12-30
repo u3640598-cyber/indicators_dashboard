@@ -7,7 +7,7 @@ import KpiTiles, { Sparkline } from "./kpi-tiles";
 import { seriesColors } from "./series-colors";
 import SpxBreadthChart from "./spx-breadth-chart";
 import FredSpreadChart from "./fred-spread-chart";
-import AlertPanel from "./alerts/alert-panel";
+import AlertWidget from "./alerts/alert-widget";
 import type { SocialAccount, SocialPost } from "./social/social-types";
 
 export type AssetProfile = {
@@ -39,7 +39,7 @@ function toneClass(value: number | null) {
   return value === null || value === 0 ? "" : value > 0 ? "positive" : "negative";
 }
 
-export default function AssetDashboard({ profile, records, indicators, spxBreadth, fredSpread, socialAccounts, socialPosts }: {
+export default function AssetDashboard({ profile, records, indicators, spxBreadth, fredSpread, socialAccounts, socialPosts, focusAlertId = "" }: {
   profile: AssetProfile;
   records: AssetDailyRecord[];
   indicators: AssetIndicatorRecord[];
@@ -47,9 +47,12 @@ export default function AssetDashboard({ profile, records, indicators, spxBreadt
   fredSpread?: FredSpreadRecord[];
   socialAccounts: SocialAccount[];
   socialPosts: SocialPost[];
+  focusAlertId?: string;
 }) {
   const [symbolInput, setSymbolInput] = useState(profile.symbol ?? profile.shortName ?? "");
   const [tickerMessage, setTickerMessage] = useState("");
+  const alertInstrumentId = profile.id === "spx" ? "spx" as const : "ticker-0700hk" as const;
+  const alertInstrumentName = profile.id === "spx" ? "标普500指数（SPX）" : "腾讯控股（0700.HK）";
   const latest = records[records.length - 1];
   const previous = records.at(-2);
   const change = previous ? latest.close - previous.close : null;
@@ -106,12 +109,17 @@ export default function AssetDashboard({ profile, records, indicators, spxBreadt
 
   return (
     <main className="dashboard">
+      <div className="page-heading indicator-heading">
+        <div>
+          {profile.type === "个股" ? <div className="section-kicker">TICKER LOOKUP <span> / </span> DEMO</div> : null}
+          <h1>{profile.type === "个股" ? "个股观察" : "指数指标"}</h1>
+          <div className="data-badge">{profile.type === "个股" ? "Demo · 历史日度数据" : "历史日度数据"} <span>／</span> 非实时行情</div>
+        </div>
+        <AlertWidget instrumentId={alertInstrumentId} instrumentName={alertInstrumentName} posts={socialPosts} accounts={socialAccounts} focusPostId={focusAlertId} />
+      </div>
+
       {profile.type === "个股" && (
-        <section className="ticker-bar" aria-label="Ticker 选择">
-          <div>
-            <div className="section-kicker">TICKER LOOKUP <span> / </span> DEMO</div>
-            <h1>个股观察</h1>
-          </div>
+        <section className="ticker-bar compact" aria-label="Ticker 选择">
           <form className="ticker-form" onSubmit={submitTicker}>
             <label htmlFor="ticker-symbol">Ticker</label>
             <input
@@ -128,13 +136,6 @@ export default function AssetDashboard({ profile, records, indicators, spxBreadt
           </form>
           {tickerMessage && <p className="ticker-message" role="status">{tickerMessage}</p>}
         </section>
-      )}
-
-      {profile.type !== "个股" && (
-        <div className="page-heading">
-          <div><h1>指数指标</h1></div>
-          <div className="data-badge">历史日度数据 <span>／</span> 非实时行情</div>
-        </div>
       )}
 
       <section className="instrument-card" aria-labelledby={`instrument-title-${profile.id}`}>
@@ -168,13 +169,6 @@ export default function AssetDashboard({ profile, records, indicators, spxBreadt
           {latest.volume !== 0 && <div><span>{profile.volumeLabel ?? "成交量"} <small>（原始数值）</small></span><strong>{volumeFormat.format(latest.volume)}</strong></div>}
         </div>
       </section>
-
-      <AlertPanel
-        instrumentId={profile.id === "spx" ? "spx" : "ticker-0700hk"}
-        instrumentName={profile.name}
-        posts={socialPosts}
-        accounts={socialAccounts}
-      />
 
       <KpiTiles items={kpis} />
       <p className="kpi-note">迷你走势：最近 60 条指标数据；刻度线为参考水平，并非买卖信号。BIAS 刻度根据近期绝对值自动调整。</p>

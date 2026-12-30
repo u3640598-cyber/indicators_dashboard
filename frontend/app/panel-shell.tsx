@@ -23,6 +23,8 @@ type PanelRoute = {
   indicatorsTab: IndicatorsTab;
   indexId: IndexId;
   perspectivesTab: PerspectivesTab;
+  focusPostId: string;
+  focusAlertId: string;
 };
 
 const DEFAULT_ROUTE: PanelRoute = {
@@ -30,11 +32,20 @@ const DEFAULT_ROUTE: PanelRoute = {
   indicatorsTab: "indices",
   indexId: "hsi",
   perspectivesTab: "social",
+  focusPostId: "",
+  focusAlertId: "",
 };
 
 function parseHash(hash: string): PanelRoute {
-  const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map((part) => decodeURIComponent(part).toLowerCase());
-  const route: PanelRoute = { ...DEFAULT_ROUTE };
+  const raw = hash.replace(/^#\/?/, "");
+  const [pathPart, queryPart = ""] = raw.split("?");
+  const params = new URLSearchParams(queryPart);
+  const parts = pathPart.split("/").filter(Boolean).map((part) => decodeURIComponent(part).toLowerCase());
+  const route: PanelRoute = {
+    ...DEFAULT_ROUTE,
+    focusPostId: params.get("post") ?? "",
+    focusAlertId: params.get("alert") ?? "",
+  };
   // Friendly aliases for deep links.
   if (parts[0] === "spx" || parts[0] === "ticker" || parts[0] === "hsi") {
     route.top = "indicators";
@@ -69,8 +80,12 @@ function parseHash(hash: string): PanelRoute {
 }
 
 function routeHash(route: PanelRoute): string {
-  if (route.top === "perspectives") return `#perspectives/${route.perspectivesTab}`;
-  return route.indicatorsTab === "ticker" ? "#indicators/ticker" : `#indicators/indices/${route.indexId}`;
+  if (route.top === "perspectives") {
+    const base = `#perspectives/${route.perspectivesTab}`;
+    return route.perspectivesTab === "social" && route.focusPostId ? `${base}?post=${encodeURIComponent(route.focusPostId)}` : base;
+  }
+  const base = route.indicatorsTab === "ticker" ? "#indicators/ticker" : `#indicators/indices/${route.indexId}`;
+  return route.focusAlertId ? `${base}?alert=${encodeURIComponent(route.focusAlertId)}` : base;
 }
 
 export type PanelShellProps = {
@@ -95,6 +110,7 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
     setReady(true);
     function onHashChange() {
       setRoute(parseHash(window.location.hash));
+      window.scrollTo({ top: 0, behavior: "auto" });
     }
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -109,7 +125,8 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
   }, [route, ready]);
 
   function updateRoute(patch: Partial<PanelRoute>) {
-    setRoute((current) => ({ ...current, ...patch }));
+    setRoute((current) => ({ ...current, focusPostId: "", focusAlertId: "", ...patch }));
+    window.scrollTo({ top: 0, behavior: "auto" });
   }
 
   return (
@@ -237,13 +254,13 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
       <div id="panel-content" role="tabpanel" aria-labelledby={route.top === "indicators" ? "tab-indicators" : "tab-perspectives"}>
         {route.top === "indicators" && route.indicatorsTab === "indices" && (
           route.indexId === "hsi"
-            ? <HsiDashboard {...hsi} socialAccounts={socialData.accounts} socialPosts={socialData.posts} />
-            : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} fredSpread={spx.fredSpread} socialAccounts={socialData.accounts} socialPosts={socialData.posts} />
+            ? <HsiDashboard {...hsi} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
+            : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} fredSpread={spx.fredSpread} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
         )}
         {route.top === "indicators" && route.indicatorsTab === "ticker" && (
-          <AssetDashboard profile={ticker.profile} records={ticker.records} indicators={ticker.indicators} socialAccounts={socialData.accounts} socialPosts={socialData.posts} />
+          <AssetDashboard profile={ticker.profile} records={ticker.records} indicators={ticker.indicators} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
         )}
-        {route.top === "perspectives" && route.perspectivesTab === "social" && <SocialView snapshot={social} data={socialData} onDataChange={setSocialData} />}
+        {route.top === "perspectives" && route.perspectivesTab === "social" && <SocialView snapshot={social} data={socialData} onDataChange={setSocialData} focusPostId={route.focusPostId} />}
         {route.top === "perspectives" && route.perspectivesTab === "reports" && <ReportsView bundle={reports} />}
       </div>
     </div>

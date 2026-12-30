@@ -7,6 +7,7 @@ import {
   type InstitutionIdentification,
 } from "./institution-classifier";
 import { parseReportFile } from "./report-file-parser";
+import PdfCanvasViewer from "./pdf-canvas-viewer";
 import {
   DEFAULT_REPORT_ENDPOINTS,
   DEFAULT_REPORT_API_SETTINGS,
@@ -532,9 +533,14 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                   <i aria-hidden="true" style={{ backgroundColor: classification.color }} />
                   {classification.fromApiMetadata ? "API 标注来源" : classification.recognized ? "自动识别机构" : "未识别机构"}：{classification.name} · {confidenceText(classification)}
                 </span>
-                <button type="button" className="btn btn-secondary btn-small" onClick={() => setSelectedId(report.id)}>
-                  {report.fileKind === "pdf" ? "查看文件 →" : "查看文本与识别依据 →"}
-                </button>
+                <div className="report-card-actions">
+                  {report.fileKind === "pdf" && report.fileUrl && (
+                    <a className="btn btn-primary btn-small" href={report.fileUrl} target="_blank" rel="noreferrer">打开 PDF ↗</a>
+                  )}
+                  <button type="button" className="btn btn-secondary btn-small" onClick={() => setSelectedId(report.id)}>
+                    {report.fileKind === "pdf" ? "页内预览与识别依据 →" : "查看文本与识别依据 →"}
+                  </button>
+                </div>
               </div>
             </article>
           ))}
@@ -542,7 +548,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       )}
 
       <footer className="view-footer">
-        <span>Demo 报告：{bundle.reports.length} 份你提供的完整 PDF（4 份 Morgan Stanley + 1 份 Goldman Sachs），点击「查看文件」可直接在页面内阅读；上传与 API 文本仅保存在当前浏览器会话。</span>
+        <span>Demo 报告：{bundle.reports.length} 份你提供的完整 PDF（4 份 Morgan Stanley + 1 份 Goldman Sachs）；每张卡片可直接「打开 PDF ↗」在新标签访问原文件，或用「页内预览与识别依据」通过内置 PDF.js 阅读器和识别分析查看。上传与 API 文本仅保存在当前浏览器会话。</span>
         <span>机构识别为本地规则 Agent，结果仅供研究参考；研报内容版权归原作者/机构所有。</span>
       </footer>
 
@@ -573,11 +579,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                   </div>
                 </div>
                 {selectedItem.report.fileUrl && selectedItem.report.fileKind === "pdf" ? (
-                  <iframe
-                    className="document-frame"
-                    src={selectedItem.report.fileUrl}
-                    title={`${selectedItem.report.title} PDF 预览`}
-                  />
+                  <PdfCanvasViewer url={selectedItem.report.fileUrl} title={selectedItem.report.title} />
                 ) : (
                   <div className="document-text-pane">
                     <div className="document-text-note">

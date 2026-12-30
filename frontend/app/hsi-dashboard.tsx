@@ -10,7 +10,7 @@ import { seriesColors } from "./series-colors";
 import { alignHsahpData, type HsahpRecord } from "./hsahp-data";
 import type { DailyRecord, IndicatorRecord } from "./price-data";
 import { alignVolatilityData, type VolatilityRecord } from "./volatility-data";
-import AlertPanel from "./alerts/alert-panel";
+import AlertWidget from "./alerts/alert-widget";
 import type { SocialAccount, SocialPost } from "./social/social-types";
 
 const numberFormat = new Intl.NumberFormat("zh-CN", {
@@ -35,9 +35,10 @@ export type HsiDashboardProps = {
   volatilityRecords: VolatilityRecord[];
   socialAccounts: SocialAccount[];
   socialPosts: SocialPost[];
+  focusAlertId?: string;
 };
 
-export default function HsiDashboard({ records, indicatorRecords, breadthRecords, hsahpRecords, volatilityRecords, socialAccounts, socialPosts }: HsiDashboardProps) {
+export default function HsiDashboard({ records, indicatorRecords, breadthRecords, hsahpRecords, volatilityRecords, socialAccounts, socialPosts, focusAlertId = "" }: HsiDashboardProps) {
   const indicatorsByDate = new Map(indicatorRecords.map((record) => [record.date, record]));
   const latestIndicator = indicatorRecords[indicatorRecords.length - 1];
   const latestBreadth = breadthRecords[breadthRecords.length - 1];
@@ -65,11 +66,12 @@ export default function HsiDashboard({ records, indicatorRecords, breadthRecords
 
   return (
     <main className="dashboard">
-      <div className="page-heading">
+      <div className="page-heading indicator-heading">
         <div>
           <h1>市场总览</h1>
+          <div className="data-badge">历史数据 <span>／</span> 非实时行情</div>
         </div>
-        <div className="data-badge">历史数据 <span>／</span> 非实时行情</div>
+        <AlertWidget instrumentId="hsi" instrumentName="恒生指数（HSI）" posts={socialPosts} accounts={socialAccounts} focusPostId={focusAlertId} />
       </div>
 
       <section className="instrument-card" aria-labelledby="instrument-title">
@@ -88,8 +90,6 @@ export default function HsiDashboard({ records, indicatorRecords, breadthRecords
           {latest.volume !== 0 && <div><span>成交量 <small>（原始数值）</small></span><strong>{volumeFormat.format(latest.volume)}</strong></div>}
         </div>
       </section>
-
-      <AlertPanel instrumentId="hsi" instrumentName="恒生指数（HSI）" posts={socialPosts} accounts={socialAccounts} />
 
       <KpiTiles items={kpis} />
       <p className="kpi-note">迷你走势：最近 60 条数据；刻度线为参考水平，并非买卖信号。BIAS 刻度根据近期绝对值自动调整。</p>

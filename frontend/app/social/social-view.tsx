@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { applyFilterPipeline, defaultFilters } from "../../filter/index.mjs";
 import { fetchLiveSocial, friendlyFetchError } from "./social-fetcher";
+import { matchInstrumentPost } from "../alerts/alert-matching";
 import {
   DEFAULT_SOCIAL_SETTINGS,
   latestPostIdByHandle,
@@ -18,6 +19,11 @@ import {
 const STORAGE_KEY = "panel.social-api-settings.v1";
 const PAGE_SIZE = 12;
 const AUTO_REFRESH_MS = 15000;
+const INDICATOR_LINKS = [
+  { id: "hsi" as const, label: "HSI", href: "#indicators/indices/hsi" },
+  { id: "spx" as const, label: "SPX", href: "#indicators/indices/spx" },
+  { id: "ticker-0700hk" as const, label: "0700.HK", href: "#indicators/ticker" },
+];
 
 function readStoredSettings(): SocialSettings {
   if (typeof window === "undefined") return DEFAULT_SOCIAL_SETTINGS;
@@ -80,10 +86,11 @@ type Status = { kind: "idle" | "loading" | "success" | "error"; message: string 
 export type SocialDataSource = { provider: SocialProvider; label: string; fetchedAt: string };
 export type SocialDataState = { accounts: SocialAccount[]; posts: SocialPost[]; dataSource: SocialDataSource };
 
-export default function SocialView({ snapshot, data, onDataChange }: {
+export default function SocialView({ snapshot, data, onDataChange, focusPostId = "" }: {
   snapshot: SocialSnapshot;
   data: SocialDataState;
   onDataChange: (next: SocialDataState) => void;
+  focusPostId?: string;
 }) {
   const { accounts, posts, dataSource } = data;
   const [settings, setSettings] = useState<SocialSettings>(DEFAULT_SOCIAL_SETTINGS);
@@ -97,6 +104,7 @@ export default function SocialView({ snapshot, data, onDataChange }: {
   });
   const [hydrated, setHydrated] = useState(false);
   const [autoInfo, setAutoInfo] = useState<{ lastChecked: string; newCount: number } | null>(null);
+  const [highlightPostId, setHighlightPostId] = useState<string | null>(null);
   const fetchingRef = useRef(false);
   const settingsRef = useRef(settings);
   const accountsRef = useRef(accounts);
@@ -134,6 +142,22 @@ export default function SocialView({ snapshot, data, onDataChange }: {
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
   }, [selectedAccount, posts]);
+
+  useEffect(() => {
+    if (!focusPostId) return;
+    setSelectedAccount("all");
+    setHighlightPostId(focusPostId);
+    const index = pipelinePosts.findIndex((post) => post.id === focusPostId);
+    if (index >= 0) setVisibleCount((count) => Math.max(count, index + 1));
+    const scrollTimer = setTimeout(() => {
+      document.getElementById(`social-post-${focusPostId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 260);
+    const clearTimer = setTimeout(() => setHighlightPostId(null), 6500);
+    return () => {
+      clearTimeout(scrollTimer);
+      clearTimer && clearTimeout(clearTimer);
+    };
+  }, [focusPostId, pipelinePosts]);
 
   function accountById(id: string): SocialAccount | undefined {
     return accounts.find((account) => account.id === id);
@@ -391,8 +415,9 @@ export default function SocialView({ snapshot, data, onDataChange }: {
         <section className="social-grid" aria-label="帖子列表">
           {visiblePosts.map((post) => {
             const account = accountById(post.accountId);
+            const linkedIndicators = INDICATOR_LINKS.filter((target) => matchInstrumentPost(post, target.id).length > 0);
             return (
-              <article className="social-card" key={post.id}>
+              <article id={`social-post-${post.id}`} className={`social-card${highlightPostId === post.id ? " highlighted" : ""}`} key={post.id}>
                 <header className="social-card-head">
                   <span className="account-avatar" style={{ backgroundColor: account?.color ?? "#31566a" }} aria-hidden="true">{account?.initials ?? post.handle.slice(0, 2).toUpperCase()}</span>
                   <div className="social-author">
@@ -410,7 +435,19 @@ export default function SocialView({ snapshot, data, onDataChange }: {
                     <span title="转发">⇄ {formatCompactMetric(post.repostCount)}</span>
                     <span title="浏览">◉ {formatCompactMetric(post.viewCount)}</span>
                   </span>
-                  <a href={post.url} target="_blank" rel="noreferrer">查看原帖 ↗</a>
+                  <div className="social-card-links">
+                    {linkedIndicators.map((target) => (
+                      <a
+                        key={target.id}
+                        className="indicator-jump"
+                        href={`${target.href}?alert=${encodeURIComponent(post.id)}`}
+                        title={`在 ${target.label} Indicator 的 Alert 中查看这条帖子`}
+                      >
+                        ← {target.label} Indicator
+                      </a>
+                    ))}
+                    <a href={post.url} target="_blank" rel="noreferrer">查看原帖 ↗</a>
+                  </div>
                 </footer>
               </article>
             );
