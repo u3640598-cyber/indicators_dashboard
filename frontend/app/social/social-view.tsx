@@ -1,0 +1,437 @@
+"use client";
+
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { applyFilterPipeline, defaultFilters } from "../../filter/index.mjs";
+import { fetchLiveSocial, friendlyFetchError } from "./social-fetcher";
+import {
+  DEFAULT_SOCIAL_SETTINGS,
+  normalizeProviderResponse,
+  type SocialAccount,
+  type SocialPost,
+  type SocialProvider,
+  type SocialSettings,
+  type SocialSnapshot,
+} from "./social-types";
+
+const STORAGE_KEY = "panel.social-api-settings.v1";
+const PAGE_SIZE = 12;
+
+function readStoredSettings(): SocialSettings {
+  if (typeof window === "undefined") return DEFAULT_SOCIAL_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_SOCIAL_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<SocialSettings>;
+    const provider: SocialProvider = parsed.provider === "xquik" || parsed.provider === "xdev" ? parsed.provider : "demo";
+    return {
+      provider,
+      xquikKey: typeof parsed.xquikKey === "string" ? parsed.xquikKey : "",
+      xquikBase: typeof parsed.xquikBase === "string" && parsed.xquikBase ? parsed.xquikBase : DEFAULT_SOCIAL_SETTINGS.xquikBase,
+      xdevToken: typeof parsed.xdevToken === "string" ? parsed.xdevToken : "",
+      xdevBase: typeof parsed.xdevBase === "string" && parsed.xdevBase ? parsed.xdevBase : DEFAULT_SOCIAL_SETTINGS.xdevBase,
+      proxyUrl: typeof parsed.proxyUrl === "string" ? parsed.proxyUrl : "",
+    };
+  } catch {
+    return DEFAULT_SOCIAL_SETTINGS;
+  }
+}
+
+function providerLabel(provider: SocialProvider) {
+  if (provider === "xquik") return "Xquik API";
+  if (provider === "xdev") return "X Developer API v2";
+  return "Demo 内置快照";
+}
+
+function formatCount(value: number | null | undefined): string {
+  if (value === null || value === undefined) return "—";
+  if (value >= 100_000_000) return `${(value / 100_000_000).toFixed(1)} 亿`;
+  if (value >= 10_000) return `${(value / 10_000).toFixed(1)} 万`;
+  return new Intl.NumberFormat("zh-CN").format(value);
+}
+
+function formatCompactMetric(value: number | null): string {
+  if (value === null) return "—";
+  if (value >= 100_000_000) return `${(value / 100_000_000).toFixed(1)}亿`;
+  if (value >= 10_000) return `${(value / 10_000).toFixed(1)}万`;
+  return new Intl.NumberFormat("zh-CN").format(value);
+}
+
+function formatSocialTime(iso: string): string {
+  const time = Date.parse(iso);
+  if (!Number.isFinite(time)) return iso;
+  const formatted = new Intl.DateTimeFormat("zh-CN", {
+    timeZone: "Asia/Hong_Kong",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(time));
+  return `${formatted.replaceAll("/", ".")} HKT`;
+}
+
+type Status = { kind: "idle" | "loading" | "success" | "error"; message: string };
+
+export default function SocialView({ snapshot }: { snapshot: SocialSnapshot }) {
+  const [settings, setSettings] = useState<SocialSettings>(DEFAULT_SOCIAL_SETTINGS);
+  const [form, setForm] = useState<SocialSettings>(DEFAULT_SOCIAL_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [accounts, setAccounts] = useState<SocialAccount[]>(snapshot.accounts);
+  const [posts, setPosts] = useState<SocialPost[]>(snapshot.posts);
+  const [selectedAccount, setSelectedAccount] = useState<string>("all");
+  const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
+  const [status, setStatus] = useState<Status>({
+    kind: "idle",
+    message: `当前展示 ${snapshot.meta.provider} 快照：${snapshot.meta.postCount} 条近期原创帖子，抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)}。`,
+  });
+  const [dataSource, setDataSource] = useState<{ provider: SocialProvider; label: string; fetchedAt: string }>({
+    provider: "demo",
+    label: "Demo Snapshot",
+    fetchedAt: snapshot.meta.fetchedAt,
+  });
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    const stored = readStoredSettings();
+    setSettings(stored);
+    setForm(stored);
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setSettingsOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const pipelinePosts = useMemo(() => applyFilterPipeline(posts), [posts]);
+  const filteredPosts = useMemo(
+    () => (selectedAccount === "all" ? pipelinePosts : pipelinePosts.filter((post) => post.accountId === selectedAccount)),
+    [pipelinePosts, selectedAccount],
+  );
+  const visiblePosts = filteredPosts.slice(0, visibleCount);
+
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE);
+  }, [selectedAccount, posts]);
+
+  function accountById(id: string): SocialAccount | undefined {
+    return accounts.find((account) => account.id === id);
+  }
+
+  function openSettings() {
+    setForm(settings);
+    setSettingsOpen(true);
+  }
+
+  function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const next: SocialSettings = {
+      ...form,
+      xquikKey: form.xquikKey.trim(),
+      xquikBase: form.xquikBase.trim() || DEFAULT_SOCIAL_SETTINGS.xquikBase,
+      xdevToken: form.xdevToken.trim(),
+      xdevBase: form.xdevBase.trim() || DEFAULT_SOCIAL_SETTINGS.xdevBase,
+      proxyUrl: form.proxyUrl.trim().replace(/\/+$/, ""),
+    };
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Private mode or a full quota should not block applying settings in memory.
+    }
+    setSettings(next);
+    setForm(next);
+    setSettingsOpen(false);
+    if (next.provider === "demo") {
+      setStatus({ kind: "success", message: "已选择 Demo 内置快照。点击「刷新帖子」可重新载入内置数据。" });
+    } else {
+      setStatus({
+        kind: "idle",
+        message: `已保存 ${providerLabel(next.provider)} 设置${next.proxyUrl ? "，将通过代理请求" : "（未填代理则尝试浏览器直连）"}。当前仍显示「${dataSource.label}」，点击「刷新帖子」获取最新内容。`,
+      });
+    }
+  }
+
+  function resetSettings() {
+    setForm(DEFAULT_SOCIAL_SETTINGS);
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore unavailable storage.
+    }
+  }
+
+  async function refresh() {
+    if (settings.provider === "demo") {
+      setAccounts(snapshot.accounts);
+      setPosts(snapshot.posts);
+      setDataSource({ provider: "demo", label: "Demo Snapshot", fetchedAt: snapshot.meta.fetchedAt });
+      setSelectedAccount("all");
+      setStatus({ kind: "success", message: `已载入内置 Demo 快照：${snapshot.meta.postCount} 条帖子，抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)}。` });
+      return;
+    }
+    setStatus({ kind: "loading", message: `正在通过 ${providerLabel(settings.provider)}${settings.proxyUrl ? "（代理）" : ""} 刷新四个账号的近期原创帖子…` });
+    try {
+      const { payload, viaProxy } = await fetchLiveSocial(settings);
+      const normalized = normalizeProviderResponse(payload, snapshot.accounts);
+      if (normalized.posts.length === 0) throw new Error("API 返回成功，但没有可显示的帖子。");
+      const failures = payload.results.filter((result) => result.error);
+      setAccounts(normalized.accounts);
+      setPosts(normalized.posts);
+      setSelectedAccount("all");
+      setDataSource({ provider: settings.provider, label: providerLabel(settings.provider), fetchedAt: payload.fetchedAt });
+      setStatus({
+        kind: failures.length > 0 ? "error" : "success",
+        message: `已通过 ${providerLabel(settings.provider)}${viaProxy ? " 代理" : ""} 更新：${normalized.posts.length} 条帖子，${normalized.accounts.length} 个账号，抓取于 ${formatSocialTime(payload.fetchedAt)}。${failures.length > 0 ? ` 部分账号失败：${failures.map((item) => `@${item.handle}（${item.error}）`).join("；")}` : ""}`,
+      });
+    } catch (error) {
+      setStatus({ kind: "error", message: friendlyFetchError(error) });
+    }
+  }
+
+  const loading = status.kind === "loading";
+  const usingDemoVisual = dataSource.provider === "demo";
+
+  return (
+    <main className="dashboard view-dashboard social-view">
+      <div className="view-head">
+        <div>
+          <div className="section-kicker">PERSPECTIVES <span> / </span> SOCIAL MEDIA</div>
+          <h1>Social Media</h1>
+          <p className="view-subtitle">关注账号的 X 公开帖子流 · 用于观察政策、宏观与科技观点的变化，不代表本网站立场。</p>
+        </div>
+        <div className="view-actions">
+          <span className={`source-badge source-${dataSource.provider}`} title={`抓取时间：${formatSocialTime(dataSource.fetchedAt)}`}>
+            <i aria-hidden="true" />{dataSource.label}
+          </span>
+          <button type="button" className="btn btn-secondary" onClick={openSettings}>API 设置</button>
+          <button type="button" className="btn btn-primary" onClick={refresh} disabled={loading}>{loading ? "刷新中…" : "刷新帖子"}</button>
+        </div>
+      </div>
+
+      <div className={`status-banner status-${status.kind}`} role={status.kind === "error" ? "alert" : "status"}>
+        <span>{status.message}</span>
+        {hydrated && settings.provider !== dataSource.provider && (
+          <span className="status-extra">已保存设置：{providerLabel(settings.provider)}</span>
+        )}
+      </div>
+
+      <section className="account-strip" aria-label="跟踪的账号">
+        <button
+          type="button"
+          className={`account-card account-all${selectedAccount === "all" ? " active" : ""}`}
+          aria-pressed={selectedAccount === "all"}
+          onClick={() => setSelectedAccount("all")}
+        >
+          <span className="account-avatar avatar-all" aria-hidden="true">ALL</span>
+          <span className="account-copy">
+            <strong>全部账号</strong>
+            <small>{pipelinePosts.length} 条帖子 · {accounts.length} 个账号</small>
+          </span>
+        </button>
+        {accounts.map((account) => {
+          const count = pipelinePosts.filter((post) => post.accountId === account.id).length;
+          return (
+            <button
+              type="button"
+              key={account.id}
+              className={`account-card${selectedAccount === account.id ? " active" : ""}`}
+              aria-pressed={selectedAccount === account.id}
+              onClick={() => setSelectedAccount(account.id)}
+            >
+              <span className="account-avatar" style={{ backgroundColor: account.color }} aria-hidden="true">{account.initials}</span>
+              <span className="account-copy">
+                <strong>{account.name}{account.verified && <span className="verified-mark" title="X verified"> ✓</span>}</strong>
+                <small>@{account.handle} · {account.role}</small>
+                <small>{formatCount(account.followers)} 关注者 · {count} 条帖子</small>
+              </span>
+            </button>
+          );
+        })}
+      </section>
+
+      <div className="feed-toolbar">
+        <div className="filter-chip" title={defaultFilters.map((filter) => filter.description).join(" | ")}>
+          <span className="filter-chip-label">Filter</span>
+          <span>{defaultFilters.map((filter) => filter.label).join(" → ")}</span>
+          <span className="filter-chip-note">占位 · 后续在此接入过滤器</span>
+        </div>
+        <span className="feed-count">显示 <strong>{visiblePosts.length}</strong> / {filteredPosts.length} 条{selectedAccount !== "all" ? `（已选 ${accountById(selectedAccount)?.name ?? ""}）` : ""}</span>
+      </div>
+
+      {visiblePosts.length === 0 ? (
+        <div className="empty-state">没有可显示的帖子。请更换账号或刷新数据。</div>
+      ) : (
+        <section className="social-grid" aria-label="帖子列表">
+          {visiblePosts.map((post) => {
+            const account = accountById(post.accountId);
+            return (
+              <article className="social-card" key={post.id}>
+                <header className="social-card-head">
+                  <span className="account-avatar" style={{ backgroundColor: account?.color ?? "#31566a" }} aria-hidden="true">{account?.initials ?? post.handle.slice(0, 2).toUpperCase()}</span>
+                  <div className="social-author">
+                    <strong>{post.authorName}{account?.verified && <span className="verified-mark" title="X verified"> ✓</span>}</strong>
+                    <small>@{post.handle}{account ? ` · ${account.focus}` : ""}</small>
+                  </div>
+                  <time dateTime={post.createdAt} title={post.createdAt}>{formatSocialTime(post.createdAt)}</time>
+                </header>
+                <p className="social-text">{post.text}</p>
+                {post.mediaUrls.length > 0 && <div className="social-media-note">含 {post.mediaUrls.length} 个媒体附件</div>}
+                <footer className="social-card-foot">
+                  <span className="social-metrics" aria-label="互动数据">
+                    <span title="点赞">♥ {formatCompactMetric(post.likeCount)}</span>
+                    <span title="回复">↩ {formatCompactMetric(post.replyCount)}</span>
+                    <span title="转发">⇄ {formatCompactMetric(post.repostCount)}</span>
+                    <span title="浏览">◉ {formatCompactMetric(post.viewCount)}</span>
+                  </span>
+                  <a href={post.url} target="_blank" rel="noreferrer">查看原帖 ↗</a>
+                </footer>
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {visibleCount < filteredPosts.length && (
+        <div className="load-more-row">
+          <button type="button" className="btn btn-secondary" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+            加载更多帖子（剩余 {filteredPosts.length - visibleCount} 条）
+          </button>
+        </div>
+      )}
+
+      <footer className="view-footer">
+        <span>
+          {usingDemoVisual
+            ? `Demo 快照来源：${snapshot.meta.provider} · 抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)} · 仅展示公开原帖文本与基础互动计数`
+            : `实时数据来源：${dataSource.label} · 抓取于 ${formatSocialTime(dataSource.fetchedAt)} · 仅展示公开原帖文本与基础互动计数`}
+        </span>
+        <span>Filter 当前为 pass-through；API 密钥只保存在本机浏览器。内容仅供研究参考。</span>
+      </footer>
+
+      {settingsOpen && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSettingsOpen(false); }}>
+          <div className="modal-card" role="dialog" aria-modal="true" aria-labelledby="social-settings-title">
+            <div className="modal-head">
+              <div>
+                <div className="section-kicker">DATA SOURCE</div>
+                <h2 id="social-settings-title">Social API 设置</h2>
+              </div>
+              <button type="button" className="icon-button" aria-label="关闭设置" onClick={() => setSettingsOpen(false)}>×</button>
+            </div>
+            <form className="settings-form" onSubmit={saveSettings}>
+              <fieldset className="provider-options">
+                <legend>数据源 / API 提供商</legend>
+                {([
+                  ["demo", "Demo 内置快照", "无需 API Key，使用打包的近期帖子快照"],
+                  ["xquik", "Xquik API", "使用 Xquik /api/v1/x/users/{handle}/tweets"],
+                  ["xdev", "X Developer API v2", "使用官方 App-only Bearer Token 读取 user timeline"],
+                ] as const).map(([value, label, hint]) => (
+                  <label key={value} className={`provider-option${form.provider === value ? " active" : ""}`}>
+                    <input
+                      type="radio"
+                      name="social-provider"
+                      value={value}
+                      checked={form.provider === value}
+                      onChange={() => setForm((current) => ({ ...current, provider: value }))}
+                    />
+                    <span><strong>{label}</strong><small>{hint}</small></span>
+                  </label>
+                ))}
+              </fieldset>
+
+              {form.provider === "xquik" && (
+                <div className="form-grid">
+                  <label className="form-field">
+                    <span>Xquik API Key</span>
+                    <input
+                      type="password"
+                      value={form.xquikKey}
+                      onChange={(event) => setForm((current) => ({ ...current, xquikKey: event.target.value }))}
+                      placeholder="输入 Xquik API Key（请求头 x-api-key）"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <label className="form-field">
+                    <span>Xquik Base URL</span>
+                    <input
+                      type="url"
+                      value={form.xquikBase}
+                      onChange={(event) => setForm((current) => ({ ...current, xquikBase: event.target.value }))}
+                      placeholder="https://xquik.com/api/v1"
+                      spellCheck={false}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {form.provider === "xdev" && (
+                <div className="form-grid">
+                  <label className="form-field">
+                    <span>X Developer API Bearer Token</span>
+                    <input
+                      type="password"
+                      value={form.xdevToken}
+                      onChange={(event) => setForm((current) => ({ ...current, xdevToken: event.target.value }))}
+                      placeholder="输入 App-only Bearer Token"
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <label className="form-field">
+                    <span>X Developer API Base URL</span>
+                    <input
+                      type="url"
+                      value={form.xdevBase}
+                      onChange={(event) => setForm((current) => ({ ...current, xdevBase: event.target.value }))}
+                      placeholder="https://api.x.com/2"
+                      spellCheck={false}
+                    />
+                  </label>
+                </div>
+              )}
+
+              {form.provider !== "demo" && (
+                <>
+                  <label className="form-field">
+                    <span>API 代理地址（可选）</span>
+                    <input
+                      type="url"
+                      value={form.proxyUrl}
+                      onChange={(event) => setForm((current) => ({ ...current, proxyUrl: event.target.value }))}
+                      placeholder="例如 http://127.0.0.1:8787 或已部署的 HTTPS Worker 地址"
+                      spellCheck={false}
+                    />
+                  </label>
+                  <p className="form-hint">
+                    GitHub Pages 是纯静态站点，Xquik 与 X 的接口没有返回浏览器 CORS 允许头，网页直接请求会被拦截。
+                    仓库里的 <code>proxy/server.mjs</code> 可在本机运行，或把 <code>proxy/</code> 部署到支持 HTTPS 的代理后把地址填在这里；留空时会尝试浏览器直连。
+                  </p>
+                  <div className="security-note">
+                    <strong>密钥安全</strong>：Key 只写入当前浏览器的 localStorage，不会提交到 GitHub，也不会发送到本网站以外的地方（除非填入的代理地址由你指定）。公共电脑请勿保存；如果代理是公开部署的，请自行加访问控制。
+                  </div>
+                </>
+              )}
+
+              {form.provider === "demo" && (
+                <p className="form-hint">Demo 快照由 Xquik API 的四个跟踪账号近期原创帖子生成，随网站构建打包，不需要任何密钥。</p>
+              )}
+
+              <div className="modal-actions">
+                <button type="button" className="btn btn-ghost" onClick={resetSettings}>恢复默认</button>
+                <div className="modal-actions-right">
+                  <button type="button" className="btn btn-secondary" onClick={() => setSettingsOpen(false)}>取消</button>
+                  <button type="submit" className="btn btn-primary">保存设置</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </main>
+  );
+}

@@ -1,0 +1,225 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import AssetTrendChart from "./asset-trend-chart";
+import { summarizeAsset, type AssetDailyRecord, type AssetIndicatorRecord } from "./asset-data";
+import KpiTiles, { Sparkline } from "./kpi-tiles";
+import { seriesColors } from "./series-colors";
+
+export type AssetProfile = {
+  id: string;
+  shortName?: string;
+  symbol?: string;
+  name: string;
+  englishName: string;
+  kicker: string;
+  market: string;
+  type: string;
+  priceUnit: string;
+  volumeLabel?: string;
+  source: string;
+};
+
+const numberFormat = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const volumeFormat = new Intl.NumberFormat("zh-CN");
+
+function displayDate(date: string) {
+  return date.replaceAll("-", ".");
+}
+
+function signed(value: number) {
+  return `${value > 0 ? "+" : ""}${numberFormat.format(value)}`;
+}
+
+function toneClass(value: number | null) {
+  return value === null || value === 0 ? "" : value > 0 ? "positive" : "negative";
+}
+
+export default function AssetDashboard({ profile, records, indicators }: {
+  profile: AssetProfile;
+  records: AssetDailyRecord[];
+  indicators: AssetIndicatorRecord[];
+}) {
+  const [symbolInput, setSymbolInput] = useState(profile.symbol ?? profile.shortName ?? "");
+  const [tickerMessage, setTickerMessage] = useState("");
+  const latest = records[records.length - 1];
+  const previous = records.at(-2);
+  const change = previous ? latest.close - previous.close : null;
+  const changePercent = previous && previous.close !== 0 && change !== null ? (change / previous.close) * 100 : null;
+  const changeClass = toneClass(change);
+  const changeDirection = change === null || change === 0 ? "" : change > 0 ? "▲ " : "▼ ";
+  const latestIndicator = indicators[indicators.length - 1];
+  const indicatorsByDate = new Map(indicators.map((record) => [record.date, record]));
+  const recentIndicators = indicators.slice(-60);
+  const metricDefs = [
+    { key: "rsi7", label: "RSI · 7 期", reference: 50, unit: "", distanceUnit: "点", color: seriesColors.rsi7 },
+    { key: "rsi14", label: "RSI · 14 期", reference: 50, unit: "", distanceUnit: "点", color: seriesColors.rsi14 },
+    { key: "rsi30", label: "RSI · 30 期", reference: 50, unit: "", distanceUnit: "点", color: seriesColors.rsi30 },
+    { key: "bias60", label: "BIAS · 60 期", reference: 0, unit: "%", distanceUnit: "百分点", color: seriesColors.bias60 },
+    { key: "bias120", label: "BIAS · 120 期", reference: 0, unit: "%", distanceUnit: "百分点", color: seriesColors.bias120 },
+  ] as const;
+  const kpis = metricDefs.map((metric) => {
+    const history = recentIndicators.map((record) => record[metric.key]);
+    const limit = metric.key.startsWith("bias")
+      ? Math.max(1, ...history.map((value) => Math.abs(value)))
+      : 100;
+    return {
+      id: metric.key,
+      label: metric.label,
+      date: latestIndicator.date,
+      value: latestIndicator[metric.key],
+      history,
+      color: metric.color,
+      reference: metric.reference,
+      unit: metric.unit,
+      distanceUnit: metric.distanceUnit,
+      scale: metric.key.startsWith("bias") ? [-limit, limit] as [number, number] : [0, 100] as [number, number],
+    };
+  });
+  const performance = summarizeAsset(records);
+  const allTimeRange = performance.allTimeHigh.close - performance.allTimeLow.close;
+  const rangePosition = allTimeRange === 0 ? 50 : (latest.close - performance.allTimeLow.close) / allTimeRange * 100;
+
+  function submitTicker(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const normalized = symbolInput.trim().toUpperCase();
+    const demoAliases = ["0700.HK", "0700", "700.HK", "00700.HK", "00700"];
+    if (demoAliases.includes(normalized)) {
+      setSymbolInput("0700.HK");
+      setTickerMessage("当前 Demo 已载入 0700.HK（腾讯控股），数据截至 " + displayDate(latest.date) + "。");
+    } else {
+      setTickerMessage(`当前 Demo 仅内置 0700.HK（腾讯控股）；“${symbolInput.trim() || "空"}”将在后续接入多标的行情后支持。`);
+    }
+  }
+
+  return (
+    <main className="dashboard">
+      {profile.type === "个股" && (
+        <section className="ticker-bar" aria-label="Ticker 选择">
+          <div>
+            <div className="section-kicker">TICKER LOOKUP <span> / </span> DEMO</div>
+            <h1>个股观察</h1>
+          </div>
+          <form className="ticker-form" onSubmit={submitTicker}>
+            <label htmlFor="ticker-symbol">Ticker</label>
+            <input
+              id="ticker-symbol"
+              value={symbolInput}
+              onChange={(event) => setSymbolInput(event.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="text"
+              placeholder="例如 0700.HK"
+            />
+            <button type="submit">查看</button>
+            <span className="ticker-hint">Demo 内置：0700.HK</span>
+          </form>
+          {tickerMessage && <p className="ticker-message" role="status">{tickerMessage}</p>}
+        </section>
+      )}
+
+      {profile.type !== "个股" && (
+        <div className="page-heading">
+          <div><h1>指数指标</h1></div>
+          <div className="data-badge">历史日度数据 <span>／</span> 非实时行情</div>
+        </div>
+      )}
+
+      <section className="instrument-card" aria-labelledby={`instrument-title-${profile.id}`}>
+        <div className="instrument-main">
+          <div>
+            <div className="section-kicker">{profile.kicker.includes(" / ") ? profile.kicker.split(" / ")[0] : profile.kicker} <span> / </span> {profile.shortName ?? profile.symbol}</div>
+            <h2 id={`instrument-title-${profile.id}`}>{profile.name}</h2>
+            <p>{profile.market} · {profile.type} · 日线 · {profile.source.split(" · ")[0]}</p>
+          </div>
+        </div>
+        <div className="latest-price">
+          <div>
+            <span>日收盘价 <small>{profile.priceUnit}</small></span>
+            <strong>{numberFormat.format(latest.close)}</strong>
+            <div className="price-sparkline">
+              <Sparkline values={records.slice(-60).map((record) => record.close)} color={seriesColors.price} />
+              <small>最近 60 个交易日</small>
+            </div>
+          </div>
+          <div className="latest-change">
+            <span>较前收盘</span>
+            <strong className={changeClass}>{change === null ? "—" : `${changeDirection}${signed(change)} ${profile.priceUnit}`}</strong>
+            <small className={changeClass}>{changePercent === null ? "暂无可比较数据" : `${signed(changePercent)}%`}</small>
+          </div>
+          <p>数据日期 <strong>{displayDate(latest.date)}</strong></p>
+        </div>
+        <div className="instrument-stats">
+          <div><span>开盘</span><strong>{numberFormat.format(latest.open)}</strong></div>
+          <div><span>当日最高</span><strong>{numberFormat.format(latest.high)}</strong></div>
+          <div><span>当日最低</span><strong>{numberFormat.format(latest.low)}</strong></div>
+          {latest.volume !== 0 && <div><span>{profile.volumeLabel ?? "成交量"} <small>（原始数值）</small></span><strong>{volumeFormat.format(latest.volume)}</strong></div>}
+        </div>
+      </section>
+
+      <KpiTiles items={kpis} />
+      <p className="kpi-note">迷你走势：最近 60 条指标数据；刻度线为参考水平，并非买卖信号。BIAS 刻度根据近期绝对值自动调整。</p>
+
+      <section className="asset-metrics" aria-label="关键区间表现">
+        <div className="asset-metric">
+          <span>年初至今</span>
+          <strong className={toneClass(performance.ytd)}>{performance.ytd === null ? "—" : `${signed(performance.ytd)}%`}</strong>
+          <small>以最新收盘价对比上一年最后一条记录</small>
+        </div>
+        <div className="asset-metric">
+          <span>近一年</span>
+          <strong className={toneClass(performance.oneYear)}>{performance.oneYear === null ? "—" : `${signed(performance.oneYear)}%`}</strong>
+          <small>最新收盘价对比一年前最近交易日</small>
+        </div>
+        <div className="asset-metric">
+          <span>52 周最高（收盘）</span>
+          <strong>{performance.high52 === null ? "—" : numberFormat.format(performance.high52)}</strong>
+          <small>{performance.high52Date ? displayDate(performance.high52Date) : "—"}</small>
+        </div>
+        <div className="asset-metric">
+          <span>52 周最低（收盘）</span>
+          <strong>{performance.low52 === null ? "—" : numberFormat.format(performance.low52)}</strong>
+          <small>{performance.low52Date ? displayDate(performance.low52Date) : "—"}</small>
+        </div>
+      </section>
+
+      <section className="panel chart-panel" aria-labelledby={`asset-trend-title-${profile.id}`}>
+        <div className="panel-heading">
+          <div>
+            <h2 id={`asset-trend-title-${profile.id}`}>日收盘价与技术指标走势</h2>
+            <p>{profile.name} <span className="separator">/</span> 收盘价、RSI（Wilder）及 BIAS；RSI 与 BIAS 数值截至 {displayDate(latestIndicator.date)}</p>
+          </div>
+        </div>
+        <AssetTrendChart
+          name={profile.name}
+          shortName={profile.shortName ?? profile.symbol ?? profile.name}
+          unitLabel={profile.priceUnit === "点" ? " 点" : ` ${profile.priceUnit}`}
+          data={records.map((record) => [Date.parse(`${record.date}T00:00:00Z`), record.close])}
+          indicatorStart={Date.parse(`${indicators[0].date}T00:00:00Z`)}
+          latest={latestIndicator}
+          indicatorData={records.map((record) => {
+            const indicator = indicatorsByDate.get(record.date);
+            return [Date.parse(`${record.date}T00:00:00Z`), indicator?.rsi7 ?? null, indicator?.rsi14 ?? null, indicator?.rsi30 ?? null, indicator?.bias60 ?? null, indicator?.bias120 ?? null];
+          })}
+        />
+        <p className="chart-note">指标数据：{displayDate(indicators[0].date)} — {displayDate(latestIndicator.date)}；价格数据：{displayDate(records[0].date)} — {displayDate(latest.date)}。RSI 的 20、30、70 和 80 为红绿阈值，50 及 BIAS 的 0% 为参考水平，并非买卖信号；缺少指标数据的日期不显示数值。指标按与 HSI 相同的 Wilder RSI 和 BIAS 公式计算。</p>
+      </section>
+
+      <section className="data-summary" aria-label="全部数据区间摘要">
+        <div className="summary-group range-group">
+          <h2>全部数据区间的收盘价范围 <span>{displayDate(records[0].date)} — {displayDate(latest.date)}</span></h2>
+          <div className="range-stats">
+            <span>最低 {numberFormat.format(performance.allTimeLow.close)}（{displayDate(performance.allTimeLow.date)}）</span>
+            <strong>最新 {numberFormat.format(latest.close)} {profile.priceUnit}</strong>
+            <span>最高 {numberFormat.format(performance.allTimeHigh.close)}（{displayDate(performance.allTimeHigh.date)}）</span>
+          </div>
+          <div className="range-bar" aria-hidden="true"><i style={{ left: `${rangePosition}%`, background: "var(--brand)" }} /></div>
+        </div>
+      </section>
+      <footer>
+        <span>数据来源：{profile.source} · 原始价格与指标数据保存在本地 data/ 目录</span>
+        <span>仅供市场分析参考，非实时行情或投资建议。</span>
+      </footer>
+    </main>
+  );
+}

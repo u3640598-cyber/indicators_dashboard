@@ -73,6 +73,10 @@ jobs:
         if: github.event_name != 'push'
         run: uv run --locked python scraper/scrape_hsi_volatility.py
 
+      - name: Update SPX and Tencent panel markets
+        if: github.event_name != 'push'
+        run: uv run --locked python scraper/update_panel_markets.py
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -93,7 +97,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- data/hsi_20y_daily.json data/hsi_indicators.json data/hsi_breadth.json data/hsahp.json data/hsi_volatility.json
+          git add -- data/hsi_20y_daily.json data/hsi_indicators.json data/hsi_breadth.json data/hsahp.json data/hsi_volatility.json data/spx_daily.json data/spx_indicators.json data/ticker_0700hk_daily.json data/ticker_0700hk_indicators.json
           if git diff --cached --quiet; then
             echo "No data changes"
           else

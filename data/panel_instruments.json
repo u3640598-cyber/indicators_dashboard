@@ -1,0 +1,53 @@
+{
+  "meta": {
+    "as_of": "2026-12-29",
+    "note": "Panel instrument profiles. HSI keeps the original upstream dataset; SPX uses ^GSPC as the S&P 500 proxy; 0700.HK is the first demo ticker."
+  },
+  "indices": [
+    {
+      "id": "hsi",
+      "shortName": "HSI",
+      "name": "恒生指数",
+      "englishName": "HANG SENG INDEX",
+      "kicker": "HANG SENG INDEX / HSI",
+      "market": "香港",
+      "type": "指数",
+      "priceUnit": "点",
+      "volumeLabel": "成交量",
+      "source": "Yahoo Finance · 本地 HSI 数据契约"
+    },
+    {
+      "id": "spx",
+      "shortName": "SPX",
+      "name": "标普500指数",
+      "englishName": "S&P 500",
+      "kicker": "S&P 500 INDEX / SPX",
+      "market": "美国",
+      "type": "指数",
+      "priceUnit": "点",
+      "volumeLabel": "成交量",
+      "source": "Yahoo Finance · ^GSPC (SPX proxy)",
+      "dailyFile": "spx_daily.json",
+      "indicatorFile": "spx_indicators.json",
+      "metaSymbol": "^GSPC"
+    }
+  ],
+  "tickers": [
+    {
+      "id": "0700hk",
+      "symbol": "0700.HK",
+      "shortName": "0700.HK",
+      "name": "腾讯控股",
+      "englishName": "Tencent Holdings",
+      "kicker": "TENCENT HOLDINGS / 0700.HK",
+      "market": "香港交易所",
+      "type": "个股",
+      "priceUnit": "HKD",
+      "volumeLabel": "成交量",
+      "source": "Yahoo Finance · 0700.HK · Demo 快照",
+      "dailyFile": "ticker_0700hk_daily.json",
+      "indicatorFile": "ticker_0700hk_indicators.json",
+      "metaSymbol": "0700.HK"
+    }
+  ]
+}
