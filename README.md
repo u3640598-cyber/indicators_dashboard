@@ -1,3 +1,14 @@
+# 市场观察仪表盘（我们的 GitHub Pages 项目副本）
+
+- 线上：https://u3640598-cyber.github.io/indicators_dashboard/
+- 仓库：https://github.com/u3640598-cyber/indicators_dashboard
+- 上游队友仓库：https://github.com/LEUNG-Yat-Hei/indicators_dashboard （本地已配置为 `git remote upstream`，合并前先 `git fetch upstream`）
+- 本副本保持上游的目录结构、五份 `data/*.json` 数据契约与 `frontend/next.config.ts` 的 `basePath: "/indicators_dashboard"` 不变，方便直接在 `frontend/app` 上继续加功能。
+- 往 `main` push 会自动触发 GitHub Actions 构建并部署；每天香港时间 17:30 的定时任务会抓数、重算指标、重新构建并部署（也可能通过 Actions 页面手动触发）。
+- 本地验证：在 `frontend/` 下运行 `npm ci && npm run build`，或运行其契约测试；数据字段/口径说明见上游 `frontend/README.md`。
+
+---
+
 # HSI Volatility Index data
 
 Run `uv run --locked python scraper/scrape_hsi_volatility.py` to download
