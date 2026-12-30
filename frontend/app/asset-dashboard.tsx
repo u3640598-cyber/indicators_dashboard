@@ -2,10 +2,11 @@
 
 import { useState, type FormEvent } from "react";
 import AssetTrendChart from "./asset-trend-chart";
-import { summarizeAsset, type AssetDailyRecord, type AssetIndicatorRecord, type SpxBreadthRecord } from "./asset-data";
+import { summarizeAsset, type AssetDailyRecord, type AssetIndicatorRecord, type FredSpreadRecord, type SpxBreadthRecord } from "./asset-data";
 import KpiTiles, { Sparkline } from "./kpi-tiles";
 import { seriesColors } from "./series-colors";
 import SpxBreadthChart from "./spx-breadth-chart";
+import FredSpreadChart from "./fred-spread-chart";
 import AlertPanel from "./alerts/alert-panel";
 import type { SocialAccount, SocialPost } from "./social/social-types";
 
@@ -38,11 +39,12 @@ function toneClass(value: number | null) {
   return value === null || value === 0 ? "" : value > 0 ? "positive" : "negative";
 }
 
-export default function AssetDashboard({ profile, records, indicators, spxBreadth, socialAccounts, socialPosts }: {
+export default function AssetDashboard({ profile, records, indicators, spxBreadth, fredSpread, socialAccounts, socialPosts }: {
   profile: AssetProfile;
   records: AssetDailyRecord[];
   indicators: AssetIndicatorRecord[];
   spxBreadth?: SpxBreadthRecord[];
+  fredSpread?: FredSpreadRecord[];
   socialAccounts: SocialAccount[];
   socialPosts: SocialPost[];
 }) {
@@ -56,6 +58,9 @@ export default function AssetDashboard({ profile, records, indicators, spxBreadt
   const changeDirection = change === null || change === 0 ? "" : change > 0 ? "▲ " : "▼ ";
   const latestIndicator = indicators[indicators.length - 1];
   const latestSpxBreadth = profile.id === "spx" && spxBreadth && spxBreadth.length > 0 ? spxBreadth[spxBreadth.length - 1] : null;
+  const latestFred = profile.id === "spx" && fredSpread && fredSpread.length > 0 ? fredSpread[fredSpread.length - 1] : null;
+  const previousFred = profile.id === "spx" && fredSpread && fredSpread.length > 1 ? fredSpread[fredSpread.length - 2] : null;
+  const fredChange = latestFred && previousFred ? latestFred.spread - previousFred.spread : null;
   const indicatorsByDate = new Map(indicators.map((record) => [record.date, record]));
   const recentIndicators = indicators.slice(-60);
   const metricDefs = [
@@ -195,6 +200,37 @@ export default function AssetDashboard({ profile, records, indicators, spxBreadt
             参考来源：<a href="https://www.macromicro.me/charts/84638/S-P-500-shi-chang-kuan-du-Market-Breadth" target="_blank" rel="noreferrer">MacroMicro · S&amp;P 500 市场宽度（图表 84638）</a>。
             历史序列截至 2026.12.08 采用 MacroMicro 公开镜像（图表 81081，above_50d / above_200d），2026.12.09 — 2026.12.29 由本地 S&amp;P 500 成份股收盘价按同一口径延伸计算并锚定接续；图表 84638 当前页面受 Cloudflare 人机验证保护，未能直接抓取其最新序列。
             背景色带与 HSI 市场宽度保持一致：0–20% 红色、20–30% 浅红色、70–80% 浅绿色、80–100% 绿色；参考线与色带仅供观察，并非实时行情或买卖信号。
+          </p>
+        </section>
+      )}
+
+      {profile.id === "spx" && fredSpread && fredSpread.length > 0 && latestFred && (
+        <section className="panel chart-panel fred-panel" aria-labelledby="fred-t10y2y-title">
+          <div className="panel-heading">
+            <div>
+              <div className="section-kicker">FRED <span> / </span> T10Y2Y</div>
+              <h2 id="fred-t10y2y-title">10Y–2Y 美债利差</h2>
+              <p>10 年期美国国债收益率减 2 年期美国国债收益率（FRED T10Y2Y 同口径）· 日度</p>
+            </div>
+            <div className="hsahp-latest">
+              <span>最新数据 · {displayDate(latestFred.date)}</span>
+              <strong className={latestFred.spread < 0 ? "negative" : ""}>{numberFormat.format(latestFred.spread)} 个百分点</strong>
+            </div>
+          </div>
+          <div className="fred-meta-row">
+            <span className={`fred-regime ${latestFred.spread < 0 ? "inverted" : "normal"}`}>
+              {latestFred.spread < 0 ? "收益率曲线倒挂（10Y < 2Y）" : "正利差（10Y > 2Y）"}
+            </span>
+            {fredChange !== null && (
+              <span className="fred-change">较前一交易日 <strong>{fredChange > 0 ? "+" : ""}{numberFormat.format(fredChange)} 个百分点</strong></span>
+            )}
+            <span className="fred-meta-note">红色背景带：利差为负（倒挂）区间</span>
+          </div>
+          <FredSpreadChart data={fredSpread.map((record) => [Date.parse(`${record.date}T00:00:00Z`), record.spread])} />
+          <p className="chart-note">
+            定义：10 年期减 2 年期美国国债收益率（百分点）；负值代表收益率曲线倒挂。数据区间：{displayDate(fredSpread[0].date)} — {displayDate(latestFred.date)}。
+            数据参考 FRED 系列 <a href="https://fred.stlouisfed.org/series/T10Y2Y" target="_blank" rel="noreferrer">T10Y2Y</a>；当前数值由美国财政部官方 <a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve" target="_blank" rel="noreferrer">Daily Treasury Par Yield Curve Rates</a> 的 10 Yr 减 2 Yr 按同一口径计算（FRED Graph CSV 在构建环境连接超时）。
+            该数据随站点定时任务每天香港时间 17:30 抓取一次（与 HSI / SPX 日度数据同一批 GitHub Actions），属于历史日度数据，非实时行情，也不应单独作为买卖信号。
           </p>
         </section>
       )}

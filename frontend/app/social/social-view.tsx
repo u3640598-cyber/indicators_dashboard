@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { applyFilterPipeline, defaultFilters } from "../../filter/index.mjs";
 import { fetchLiveSocial, friendlyFetchError } from "./social-fetcher";
 import {
   DEFAULT_SOCIAL_SETTINGS,
+  latestPostIdByHandle,
+  mergeSocialPosts,
   normalizeProviderResponse,
   type SocialAccount,
   type SocialPost,
@@ -15,6 +17,7 @@ import {
 
 const STORAGE_KEY = "panel.social-api-settings.v1";
 const PAGE_SIZE = 12;
+const AUTO_REFRESH_MS = 15000;
 
 function readStoredSettings(): SocialSettings {
   if (typeof window === "undefined") return DEFAULT_SOCIAL_SETTINGS;
@@ -30,6 +33,7 @@ function readStoredSettings(): SocialSettings {
       xdevToken: typeof parsed.xdevToken === "string" ? parsed.xdevToken : "",
       xdevBase: typeof parsed.xdevBase === "string" && parsed.xdevBase ? parsed.xdevBase : DEFAULT_SOCIAL_SETTINGS.xdevBase,
       proxyUrl: typeof parsed.proxyUrl === "string" ? parsed.proxyUrl : "",
+      autoRefresh: parsed.autoRefresh !== false,
     };
   } catch {
     return DEFAULT_SOCIAL_SETTINGS;
@@ -92,6 +96,18 @@ export default function SocialView({ snapshot, data, onDataChange }: {
     message: `当前展示 ${snapshot.meta.provider} 快照：${snapshot.meta.postCount} 条近期原创帖子，抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)}。`,
   });
   const [hydrated, setHydrated] = useState(false);
+  const [autoInfo, setAutoInfo] = useState<{ lastChecked: string; newCount: number } | null>(null);
+  const fetchingRef = useRef(false);
+  const settingsRef = useRef(settings);
+  const accountsRef = useRef(accounts);
+  const postsRef = useRef(posts);
+  const onDataChangeRef = useRef(onDataChange);
+  const snapshotRef = useRef(snapshot);
+  settingsRef.current = settings;
+  accountsRef.current = accounts;
+  postsRef.current = posts;
+  onDataChangeRef.current = onDataChange;
+  snapshotRef.current = snapshot;
 
   useEffect(() => {
     const stored = readStoredSettings();
@@ -137,6 +153,7 @@ export default function SocialView({ snapshot, data, onDataChange }: {
       xdevToken: form.xdevToken.trim(),
       xdevBase: form.xdevBase.trim() || DEFAULT_SOCIAL_SETTINGS.xdevBase,
       proxyUrl: form.proxyUrl.trim().replace(/\/+$/, ""),
+      autoRefresh: form.autoRefresh !== false,
     };
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -148,10 +165,11 @@ export default function SocialView({ snapshot, data, onDataChange }: {
     setSettingsOpen(false);
     if (next.provider === "demo") {
       setStatus({ kind: "success", message: "已选择 Demo 内置快照。点击「刷新帖子」可重新载入内置数据。" });
+      setAutoInfo(null);
     } else {
       setStatus({
         kind: "idle",
-        message: `已保存 ${providerLabel(next.provider)} 设置${next.proxyUrl ? "，将通过代理请求" : "（未填代理则尝试浏览器直连）"}。当前仍显示「${dataSource.label}」，点击「刷新帖子」获取最新内容。`,
+        message: `已保存 ${providerLabel(next.provider)} 设置${next.proxyUrl ? "，将通过代理请求" : "（未填代理则尝试浏览器直连）"}。${next.autoRefresh ? "自动刷新已开启，正在载入最新帖子…" : "自动刷新已关闭，可点击「刷新帖子」手动获取。"}`,
       });
     }
   }
@@ -173,13 +191,16 @@ export default function SocialView({ snapshot, data, onDataChange }: {
         dataSource: { provider: "demo", label: "Demo Snapshot", fetchedAt: snapshot.meta.fetchedAt },
       });
       setSelectedAccount("all");
+      setAutoInfo(null);
       setStatus({ kind: "success", message: `已载入内置 Demo 快照：${snapshot.meta.postCount} 条帖子，抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)}。` });
       return;
     }
+    if (fetchingRef.current) return;
+    fetchingRef.current = true;
     setStatus({ kind: "loading", message: `正在通过 ${providerLabel(settings.provider)}${settings.proxyUrl ? "（代理）" : ""} 刷新四个账号的近期原创帖子…` });
     try {
-      const { payload, viaProxy } = await fetchLiveSocial(settings);
-      const normalized = normalizeProviderResponse(payload, snapshot.accounts);
+      const { payload, viaProxy } = await fetchLiveSocial(settings, fetch, { perAccount: 20, includeProfiles: true });
+      const normalized = normalizeProviderResponse(payload, accountsRef.current);
       if (normalized.posts.length === 0) throw new Error("API 返回成功，但没有可显示的帖子。");
       const failures = payload.results.filter((result) => result.error);
       onDataChange({
@@ -188,14 +209,103 @@ export default function SocialView({ snapshot, data, onDataChange }: {
         dataSource: { provider: settings.provider, label: providerLabel(settings.provider), fetchedAt: payload.fetchedAt },
       });
       setSelectedAccount("all");
+      setAutoInfo({ lastChecked: payload.fetchedAt, newCount: normalized.posts.length });
       setStatus({
         kind: failures.length > 0 ? "error" : "success",
         message: `已通过 ${providerLabel(settings.provider)}${viaProxy ? " 代理" : ""} 更新：${normalized.posts.length} 条帖子，${normalized.accounts.length} 个账号，抓取于 ${formatSocialTime(payload.fetchedAt)}。${failures.length > 0 ? ` 部分账号失败：${failures.map((item) => `@${item.handle}（${item.error}）`).join("；")}` : ""}`,
       });
     } catch (error) {
       setStatus({ kind: "error", message: friendlyFetchError(error) });
+    } finally {
+      fetchingRef.current = false;
     }
   }
+
+  useEffect(() => {
+    if (!hydrated || settings.provider === "demo" || !settings.autoRefresh) return;
+    const hasCredential = settings.provider === "xquik" ? Boolean(settings.xquikKey.trim()) : Boolean(settings.xdevToken.trim());
+    if (!hasCredential) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setInterval> | undefined;
+
+    async function poll(initial: boolean) {
+      if (cancelled || fetchingRef.current) return;
+      if (!initial && typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      fetchingRef.current = true;
+      try {
+        const currentAccounts = accountsRef.current;
+        const currentPosts = postsRef.current;
+        const userIds = Object.fromEntries(
+          currentAccounts
+            .filter((account) => Boolean(account.xUserId))
+            .map((account) => [account.handle, account.xUserId as string]),
+        ) as Record<string, string>;
+        const options = initial
+          ? { perAccount: 20, includeProfiles: true }
+          : {
+              perAccount: settings.provider === "xdev" ? 5 : 8,
+              includeProfiles: false,
+              sinceIds: latestPostIdByHandle(currentPosts),
+              userIds,
+            };
+        const { payload } = await fetchLiveSocial(settings, fetch, options);
+        if (cancelled) return;
+        const normalized = normalizeProviderResponse(payload, currentAccounts);
+        const failures = payload.results.filter((result) => result.error);
+        const existingIds = new Set(currentPosts.map((post) => post.id));
+        const fresh = normalized.posts.filter((post) => !existingIds.has(post.id));
+        if (initial) {
+          if (normalized.posts.length === 0) throw new Error(failures[0]?.error ?? "API 返回成功，但没有可显示的帖子。");
+          onDataChangeRef.current({
+            accounts: normalized.accounts,
+            posts: normalized.posts,
+            dataSource: { provider: settings.provider, label: providerLabel(settings.provider), fetchedAt: payload.fetchedAt },
+          });
+          setAutoInfo({ lastChecked: payload.fetchedAt, newCount: normalized.posts.length });
+          setStatus({
+            kind: failures.length > 0 ? "error" : "success",
+            message: `已通过 ${providerLabel(settings.provider)} 自动载入最新帖子：${normalized.posts.length} 条，抓取于 ${formatSocialTime(payload.fetchedAt)}。${failures.length > 0 ? ` 部分账号失败：${failures.map((item) => `@${item.handle}（${item.error}）`).join("；")}` : ""}`,
+          });
+        } else {
+          setAutoInfo({ lastChecked: payload.fetchedAt, newCount: fresh.length });
+          if (fresh.length > 0) {
+            const merged = mergeSocialPosts(normalized.posts, currentPosts);
+            onDataChangeRef.current({
+              accounts: normalized.accounts,
+              posts: merged,
+              dataSource: { provider: settings.provider, label: providerLabel(settings.provider), fetchedAt: payload.fetchedAt },
+            });
+            setStatus({
+              kind: "success",
+              message: `自动收到 ${fresh.length} 条新帖（${formatSocialTime(payload.fetchedAt)}），已同步更新 Social Media 与 Indicators → Alert。`,
+            });
+          }
+          if (failures.length > 0) {
+            setStatus({
+              kind: "error",
+              message: `自动检查部分失败：${failures.map((item) => `@${item.handle}（${item.error}）`).join("；")}`,
+            });
+          }
+        }
+      } catch (error) {
+        if (!cancelled && initial) {
+          setStatus({ kind: "error", message: friendlyFetchError(error) });
+        }
+      } finally {
+        fetchingRef.current = false;
+      }
+    }
+
+    void poll(true);
+    timer = setInterval(() => { void poll(false); }, AUTO_REFRESH_MS);
+    const onVisibility = () => { if (document.visibilityState === "visible") void poll(false); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [hydrated, settings]);
 
   const loading = status.kind === "loading";
   const usingDemoVisual = dataSource.provider === "demo";
@@ -212,6 +322,9 @@ export default function SocialView({ snapshot, data, onDataChange }: {
           <span className={`source-badge source-${dataSource.provider}`} title={`抓取时间：${formatSocialTime(dataSource.fetchedAt)}`}>
             <i aria-hidden="true" />{dataSource.label}
           </span>
+          <span className={`auto-refresh-badge${hydrated && settings.provider !== "demo" && settings.autoRefresh ? " on" : ""}`} title="页面在前台时自动轮询新帖；Xquik 轮询会消耗 API credits，可在 API 设置中关闭">
+            <i aria-hidden="true" />{hydrated && settings.provider !== "demo" && settings.autoRefresh ? "自动更新 · 每 15 秒" : "手动刷新"}
+          </span>
           <button type="button" className="btn btn-secondary" onClick={openSettings}>API 设置</button>
           <button type="button" className="btn btn-primary" onClick={refresh} disabled={loading}>{loading ? "刷新中…" : "刷新帖子"}</button>
         </div>
@@ -221,6 +334,11 @@ export default function SocialView({ snapshot, data, onDataChange }: {
         <span>{status.message}</span>
         {hydrated && settings.provider !== dataSource.provider && (
           <span className="status-extra">已保存设置：{providerLabel(settings.provider)}</span>
+        )}
+        {autoInfo && (
+          <span className="status-extra">
+            自动检查 {formatSocialTime(autoInfo.lastChecked)}{autoInfo.newCount > 0 ? ` · 新增 ${autoInfo.newCount} 条` : " · 暂无新帖"}
+          </span>
         )}
       </div>
 
@@ -411,6 +529,17 @@ export default function SocialView({ snapshot, data, onDataChange }: {
                       placeholder="例如 http://127.0.0.1:8787 或已部署的 HTTPS Worker 地址"
                       spellCheck={false}
                     />
+                  </label>
+                  <label className="checkbox-field">
+                    <input
+                      type="checkbox"
+                      checked={form.autoRefresh !== false}
+                      onChange={(event) => setForm((current) => ({ ...current, autoRefresh: event.target.checked }))}
+                    />
+                    <span>
+                      <strong>自动刷新 · 每 15 秒检查新帖</strong>
+                      <small>保存后立即自动获取一次，之后页面在前台时每 15 秒检查；新帖会直接合并到 Social Media，并同步出现在 Indicators 的 Alert 面板。Xquik 轮询会消耗 API credits，可按需关闭。</small>
+                    </span>
                   </label>
                   <p className="form-hint">
                     GitHub Pages 是纯静态站点，Xquik 与 X 的接口没有返回浏览器 CORS 允许头，网页直接请求会被拦截。

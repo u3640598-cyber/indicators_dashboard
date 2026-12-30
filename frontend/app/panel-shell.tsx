@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import HsiDashboard from "./hsi-dashboard";
 import AssetDashboard, { type AssetProfile } from "./asset-dashboard";
-import type { AssetDailyRecord, AssetIndicatorRecord, SpxBreadthRecord } from "./asset-data";
+import type { AssetDailyRecord, AssetIndicatorRecord, FredSpreadRecord, SpxBreadthRecord } from "./asset-data";
 import type { BreadthRecord } from "./breadth-data";
 import type { HsahpRecord } from "./hsahp-data";
 import type { DailyRecord, IndicatorRecord } from "./price-data";
@@ -75,7 +75,7 @@ function routeHash(route: PanelRoute): string {
 
 export type PanelShellProps = {
   hsi: { records: DailyRecord[]; indicatorRecords: IndicatorRecord[]; breadthRecords: BreadthRecord[]; hsahpRecords: HsahpRecord[]; volatilityRecords: VolatilityRecord[] };
-  spx: { profile: AssetProfile; records: AssetDailyRecord[]; indicators: AssetIndicatorRecord[]; breadth: SpxBreadthRecord[] };
+  spx: { profile: AssetProfile; records: AssetDailyRecord[]; indicators: AssetIndicatorRecord[]; breadth: SpxBreadthRecord[]; fredSpread: FredSpreadRecord[] };
   ticker: { profile: AssetProfile; records: AssetDailyRecord[]; indicators: AssetIndicatorRecord[] };
   social: SocialSnapshot;
   reports: DemoReportBundle;
@@ -238,7 +238,7 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
         {route.top === "indicators" && route.indicatorsTab === "indices" && (
           route.indexId === "hsi"
             ? <HsiDashboard {...hsi} socialAccounts={socialData.accounts} socialPosts={socialData.posts} />
-            : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} socialAccounts={socialData.accounts} socialPosts={socialData.posts} />
+            : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} fredSpread={spx.fredSpread} socialAccounts={socialData.accounts} socialPosts={socialData.posts} />
         )}
         {route.top === "indicators" && route.indicatorsTab === "ticker" && (
           <AssetDashboard profile={ticker.profile} records={ticker.records} indicators={ticker.indicators} socialAccounts={socialData.accounts} socialPosts={socialData.posts} />

@@ -446,6 +446,16 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px
 .spx-breadth-latest strong { color: #012551; font-size: 12px; }
 .spx-breadth-panel .breadth-chart { height: 390px; }
 
+/* FRED 10Y-2Y spread */
+.fred-panel .hsahp-latest strong { color: #31566a; }
+.fred-panel .hsahp-latest strong.negative { color: #b42318; }
+.fred-meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 11px; color: #5b6472; }
+.fred-regime { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-weight: 700; font-size: 11px; }
+.fred-regime.inverted { background: #fdecea; color: #b42318; }
+.fred-regime.normal { background: #eaf4ee; color: #1c6b43; }
+.fred-change strong { color: #012551; }
+.fred-meta-note { color: #6b7280; }
+
 /* ==========================================================================
    Report View · full-file viewer
    ========================================================================== */
@@ -487,3 +497,14 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px
   .document-frame { height: 62vh; }
   .modal-viewer { padding: 14px 12px; }
 }
+
+/* Social Media auto refresh */
+.auto-refresh-badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border: 1px solid #d9e1ec; border-radius: 3px; background: #f9fafe; color: #4b5563; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.auto-refresh-badge i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #9ca3af; }
+.auto-refresh-badge.on { border-color: #b7dcc9; background: #f2faf6; color: #125b3c; }
+.auto-refresh-badge.on i { background: #12a05c; box-shadow: 0 0 0 3px rgba(18, 160, 92, .14); }
+.checkbox-field { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border: 1px solid #d9e1ec; border-radius: 4px; background: #f9fafe; cursor: pointer; }
+.checkbox-field input { margin-top: 3px; width: 15px; height: 15px; accent-color: var(--brand); flex: 0 0 auto; }
+.checkbox-field > span { display: flex; flex-direction: column; gap: 2px; }
+.checkbox-field strong { color: #1f2937; font-size: 12px; }
+.checkbox-field small { color: #5b6472; font-size: 11px; line-height: 1.55; }

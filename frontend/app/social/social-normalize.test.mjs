@@ -2,6 +2,8 @@ import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  latestPostIdByHandle,
+  mergeSocialPosts,
   normalizeProviderResponse,
   normalizeXdevTweet,
   normalizeXquikTweet,
@@ -75,4 +77,20 @@ test("provider responses merge profiles and deduplicate posts", () => {
   assert.equal(normalized.posts[0].id, "a");
   assert.equal(normalized.accounts.find((account) => account.id === "billackman").followers, 123456);
   assert.equal(normalized.accounts.find((account) => account.id === "elonmusk").followers, 0);
+});
+
+test("auto-refresh merge keeps old posts, adds new posts, sorts newest first and caps length", () => {
+  const oldPosts = [
+    { id: "100", handle: "BillAckman", accountId: "billackman", createdAt: "2026-12-30T01:00:00.000Z", text: "old" },
+    { id: "200", handle: "elonmusk", accountId: "elonmusk", createdAt: "2026-12-30T02:00:00.000Z", text: "old2" },
+  ];
+  const incoming = [
+    { id: "300", handle: "BillAckman", accountId: "billackman", createdAt: "2026-12-30T03:00:00.000Z", text: "new" },
+    { id: "100", handle: "BillAckman", accountId: "billackman", createdAt: "2026-12-30T01:00:00.000Z", text: "old updated" },
+  ];
+  const merged = mergeSocialPosts(incoming, oldPosts);
+  assert.deepEqual(merged.map((post) => post.id), ["300", "200", "100"]);
+  assert.equal(merged.find((post) => post.id === "100").text, "old updated");
+  assert.equal(mergeSocialPosts(incoming, oldPosts, 2).length, 2);
+  assert.deepEqual(latestPostIdByHandle(oldPosts), { elonmusk: "200", BillAckman: "100" });
 });

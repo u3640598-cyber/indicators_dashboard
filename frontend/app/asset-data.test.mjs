@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parseAssetDaily, parseAssetIndicators, parseSpxBreadthData, summarizeAsset, validateAssetIndicatorPrices } from "./asset-data.ts";
+import { parseAssetDaily, parseAssetIndicators, parseFredSpreadData, parseSpxBreadthData, summarizeAsset, validateAssetIndicatorPrices } from "./asset-data.ts";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../../data/${name}`, import.meta.url), "utf8"));
 
@@ -87,4 +87,26 @@ test("S&P 500 breadth parser rejects bad values and mismatched metadata", () => 
   assert.throws(() => parseSpxBreadthData({ ...raw, data: [row, row] }));
   assert.throws(() => parseSpxBreadthData({ ...raw, meta: { ...raw.meta, data_as_of: "2026-12-28" } }));
   assert.throws(() => parseSpxBreadthData({ ...raw, meta: { ...raw.meta, source_url: "https://example.com" } }));
+});
+
+test("FRED T10Y2Y-equivalent spread dataset parses and has latest 10Y-2Y value", () => {
+  const raw = load("fred_t10y2y.json");
+  const spread = parseFredSpreadData(raw);
+  assert.equal(spread.length, 6750);
+  assert.equal(spread[0].date, "2000-01-03");
+  assert.equal(spread.at(-1).date, "2026-12-29");
+  assert.equal(spread.at(-1).spread, 0.22);
+  assert.equal(raw.meta.series_id, "T10Y2Y");
+  assert.ok(spread.some((record) => record.spread < 0), "history includes inverted yield-curve days");
+  assert.ok(spread.every((record) => record.spread >= -20 && record.spread <= 20));
+});
+
+test("FRED spread parser rejects bad values and mismatched metadata", () => {
+  const raw = load("fred_t10y2y.json");
+  const row = raw.data[0];
+  assert.throws(() => parseFredSpreadData({ ...raw, data: [{ ...row, Spread: null }] }));
+  assert.throws(() => parseFredSpreadData({ ...raw, data: [{ ...row, Date: "2026-02-30" }] }));
+  assert.throws(() => parseFredSpreadData({ ...raw, data: [row, row] }));
+  assert.throws(() => parseFredSpreadData({ ...raw, meta: { ...raw.meta, series_id: "DGS10" } }));
+  assert.throws(() => parseFredSpreadData({ ...raw, meta: { ...raw.meta, data_as_of: "2026-12-28" } }));
 });

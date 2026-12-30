@@ -3,7 +3,7 @@ import path from "node:path";
 import { Suspense } from "react";
 import PanelShell from "./panel-shell";
 import type { AssetProfile } from "./asset-dashboard";
-import { parseAssetDaily, parseAssetIndicators, parseSpxBreadthData, validateAssetIndicatorPrices } from "./asset-data";
+import { parseAssetDaily, parseAssetIndicators, parseFredSpreadData, parseSpxBreadthData, validateAssetIndicatorPrices } from "./asset-data";
 import { parseBreadthData } from "./breadth-data";
 import { parseHsahpData } from "./hsahp-data";
 import { parseDailyData, parseIndicatorData, validateIndicatorPrices } from "./price-data";
@@ -64,6 +64,7 @@ async function PanelServer() {
     tickerDailyJson,
     tickerIndicatorsJson,
     spxBreadthJson,
+    fredSpreadJson,
     socialJson,
     reportsJson,
   ] = await Promise.all([
@@ -78,6 +79,7 @@ async function PanelServer() {
     loadJson("ticker_0700hk_daily.json"),
     loadJson("ticker_0700hk_indicators.json"),
     loadJson("spx_breadth.json"),
+    loadJson("fred_t10y2y.json"),
     loadJson("social_demo.json"),
     loadJson("reports_demo.json"),
   ]);
@@ -103,11 +105,12 @@ async function PanelServer() {
   const tickerIndicators = parseAssetIndicators(tickerIndicatorsJson, tickerProfile.metaSymbol, "0700.HK");
   validateAssetIndicatorPrices(tickerRecords, tickerIndicators, "0700.HK");
   const spxBreadth = parseSpxBreadthData(spxBreadthJson);
+  const fredSpread = parseFredSpreadData(fredSpreadJson);
 
   return (
     <PanelShell
       hsi={{ records, indicatorRecords, breadthRecords, hsahpRecords, volatilityRecords }}
-      spx={{ profile: spxProfile, records: spxRecords, indicators: spxIndicators, breadth: spxBreadth }}
+      spx={{ profile: spxProfile, records: spxRecords, indicators: spxIndicators, breadth: spxBreadth, fredSpread }}
       ticker={{ profile: tickerProfile, records: tickerRecords, indicators: tickerIndicators }}
       social={assertSocialSnapshot(socialJson)}
       reports={assertReportBundle(reportsJson)}

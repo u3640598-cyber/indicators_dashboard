@@ -7,8 +7,27 @@ import {
 
 const PER_ACCOUNT_LIMIT = 20;
 
+export type LiveFetchOptions = {
+  perAccount?: number;
+  includeProfiles?: boolean;
+  sinceIds?: Record<string, string>;
+  userIds?: Record<string, string>;
+};
+
 function trimBase(base: string) {
   return base.trim().replace(/\/+$/, "");
+}
+
+function clampLimit(value: number | undefined): number {
+  return Math.min(Math.max(Math.round(value ?? PER_ACCOUNT_LIMIT), 5), 100);
+}
+
+function mapLookup(map: Record<string, string> | undefined, handle: string): string | undefined {
+  if (!map) return undefined;
+  if (map[handle]) return map[handle];
+  const lower = handle.toLowerCase();
+  const key = Object.keys(map).find((candidate) => candidate.toLowerCase() === lower);
+  return key ? map[key] : undefined;
 }
 
 async function readError(response: Response): Promise<string> {
@@ -40,18 +59,26 @@ async function fetchJson(url: string, options: RequestInit, fetchImpl: typeof fe
   }
 }
 
-export async function fetchXquikDirect(settings: SocialSettings, fetchImpl: typeof fetch = fetch): Promise<ProviderFetchResponse> {
+export async function fetchXquikDirect(
+  settings: SocialSettings,
+  options: LiveFetchOptions = {},
+  fetchImpl: typeof fetch = fetch,
+): Promise<ProviderFetchResponse> {
   const base = trimBase(settings.xquikBase || "https://xquik.com/api/v1");
   const apiKey = settings.xquikKey.trim();
   if (!apiKey) throw new Error("请先在 API 设置中填写 Xquik API Key。");
+  const limit = clampLimit(options.perAccount);
+  const includeProfiles = options.includeProfiles !== false;
   const results: ProviderResult[] = [];
   for (const handle of SOCIAL_ACCOUNT_HANDLES) {
     try {
-      const profile = (await fetchJson(`${base}/x/users/${encodeURIComponent(handle)}`, {
-        headers: { "x-api-key": apiKey, Accept: "application/json" },
-      }, fetchImpl)) as Record<string, unknown>;
+      const profile = includeProfiles
+        ? (await fetchJson(`${base}/x/users/${encodeURIComponent(handle)}`, {
+            headers: { "x-api-key": apiKey, Accept: "application/json" },
+          }, fetchImpl)) as Record<string, unknown>
+        : null;
       const tweetsResponse = (await fetchJson(
-        `${base}/x/users/${encodeURIComponent(handle)}/tweets?pageSize=${PER_ACCOUNT_LIMIT}&replies=exclude&retweets=exclude`,
+        `${base}/x/users/${encodeURIComponent(handle)}/tweets?pageSize=${limit}&replies=exclude&retweets=exclude`,
         { headers: { "x-api-key": apiKey, Accept: "application/json" } },
         fetchImpl,
       )) as Record<string, unknown>;
@@ -67,26 +94,36 @@ export async function fetchXquikDirect(settings: SocialSettings, fetchImpl: type
   return { provider: "xquik", fetchedAt: new Date().toISOString(), results };
 }
 
-export async function fetchXdevDirect(settings: SocialSettings, fetchImpl: typeof fetch = fetch): Promise<ProviderFetchResponse> {
+export async function fetchXdevDirect(
+  settings: SocialSettings,
+  options: LiveFetchOptions = {},
+  fetchImpl: typeof fetch = fetch,
+): Promise<ProviderFetchResponse> {
   const base = trimBase(settings.xdevBase || "https://api.x.com/2");
   const bearer = settings.xdevToken.trim();
   if (!bearer) throw new Error("请先在 API 设置中填写 X Developer API Bearer Token。");
   const headers = { Authorization: `Bearer ${bearer}`, Accept: "application/json" };
+  const limit = clampLimit(options.perAccount);
+  const includeProfiles = options.includeProfiles !== false;
   const results: ProviderResult[] = [];
   for (const handle of SOCIAL_ACCOUNT_HANDLES) {
     try {
-      const profileResponse = (await fetchJson(
-        `${base}/users/by/username/${encodeURIComponent(handle)}?user.fields=description,public_metrics,verified,profile_image_url`,
-        { headers },
-        fetchImpl,
-      )) as { data?: Record<string, unknown> };
-      const profile = profileResponse.data ?? null;
-      if (!profile || !profile.id) throw new Error(`找不到账号 @${handle}`);
-      const tweetsResponse = (await fetchJson(
-        `${base}/users/${encodeURIComponent(String(profile.id))}/tweets?max_results=${PER_ACCOUNT_LIMIT}&exclude=retweets,replies&tweet.fields=created_at,public_metrics,lang,author_id,note_tweet,referenced_tweets`,
-        { headers },
-        fetchImpl,
-      )) as { data?: Record<string, unknown>[] };
+      let profile: Record<string, unknown> | null = null;
+      let userId = mapLookup(options.userIds, handle);
+      if (includeProfiles || !userId) {
+        const profileResponse = (await fetchJson(
+          `${base}/users/by/username/${encodeURIComponent(handle)}?user.fields=description,public_metrics,verified,profile_image_url`,
+          { headers },
+          fetchImpl,
+        )) as { data?: Record<string, unknown> };
+        profile = profileResponse.data ?? null;
+        if (!profile || !profile.id) throw new Error(`找不到账号 @${handle}`);
+        userId = String(profile.id);
+      }
+      const sinceId = mapLookup(options.sinceIds, handle);
+      let timelineUrl = `${base}/users/${encodeURIComponent(userId)}/tweets?max_results=${limit}&exclude=retweets,replies&tweet.fields=created_at,public_metrics,lang,author_id,note_tweet,referenced_tweets`;
+      if (sinceId && /^\d+$/.test(sinceId)) timelineUrl += `&since_id=${encodeURIComponent(sinceId)}`;
+      const tweetsResponse = (await fetchJson(timelineUrl, { headers }, fetchImpl)) as { data?: Record<string, unknown>[] };
       results.push({ handle, profile, tweets: tweetsResponse.data ?? [] });
     } catch (error) {
       results.push({ handle, profile: null, tweets: [], error: error instanceof Error ? error.message : String(error) });
@@ -98,7 +135,11 @@ export async function fetchXdevDirect(settings: SocialSettings, fetchImpl: typeo
   return { provider: "xdev", fetchedAt: new Date().toISOString(), results };
 }
 
-export async function fetchViaProxy(settings: SocialSettings, fetchImpl: typeof fetch = fetch): Promise<ProviderFetchResponse> {
+export async function fetchViaProxy(
+  settings: SocialSettings,
+  fetchImpl: typeof fetch = fetch,
+  options: LiveFetchOptions = {},
+): Promise<ProviderFetchResponse> {
   const proxy = trimBase(settings.proxyUrl);
   if (!proxy) throw new Error("未配置 API 代理地址");
   if (settings.provider === "demo") throw new Error("Demo 模式不能调用代理");
@@ -108,7 +149,10 @@ export async function fetchViaProxy(settings: SocialSettings, fetchImpl: typeof 
     apiKey: settings.provider === "xquik" ? settings.xquikKey.trim() : "",
     bearerToken: settings.provider === "xdev" ? settings.xdevToken.trim() : "",
     accounts: [...SOCIAL_ACCOUNT_HANDLES],
-    perAccount: PER_ACCOUNT_LIMIT,
+    perAccount: clampLimit(options.perAccount),
+    includeProfiles: options.includeProfiles !== false,
+    sinceIds: options.sinceIds ?? {},
+    userIds: options.userIds ?? {},
   };
   if ((settings.provider === "xquik" && !body.apiKey) || (settings.provider === "xdev" && !body.bearerToken)) {
     throw new Error(settings.provider === "xquik" ? "请先在 API 设置中填写 Xquik API Key。" : "请先在 API 设置中填写 X Developer API Bearer Token。");
@@ -125,12 +169,18 @@ export async function fetchViaProxy(settings: SocialSettings, fetchImpl: typeof 
   return payload as ProviderFetchResponse;
 }
 
-export async function fetchLiveSocial(settings: SocialSettings, fetchImpl: typeof fetch = fetch): Promise<{ payload: ProviderFetchResponse; viaProxy: boolean }> {
+export async function fetchLiveSocial(
+  settings: SocialSettings,
+  fetchImpl: typeof fetch = fetch,
+  options: LiveFetchOptions = {},
+): Promise<{ payload: ProviderFetchResponse; viaProxy: boolean }> {
   if (settings.provider === "demo") throw new Error("Demo 模式使用内置快照，不需要请求外部 API");
   if (settings.proxyUrl.trim()) {
-    return { payload: await fetchViaProxy(settings, fetchImpl), viaProxy: true };
+    return { payload: await fetchViaProxy(settings, fetchImpl, options), viaProxy: true };
   }
-  const payload = settings.provider === "xquik" ? await fetchXquikDirect(settings, fetchImpl) : await fetchXdevDirect(settings, fetchImpl);
+  const payload = settings.provider === "xquik"
+    ? await fetchXquikDirect(settings, options, fetchImpl)
+    : await fetchXdevDirect(settings, options, fetchImpl);
   return { payload, viaProxy: false };
 }
 

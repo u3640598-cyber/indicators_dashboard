@@ -182,3 +182,34 @@ export function parseSpxBreadthData(json: unknown): SpxBreadthRecord[] {
   }
   return records;
 }
+
+export type FredSpreadRecord = {
+  date: string;
+  spread: number;
+};
+
+export function parseFredSpreadData(json: unknown): FredSpreadRecord[] {
+  if (!json || typeof json !== "object" || !("data" in json) || !Array.isArray(json.data) || json.data.length === 0 ||
+      !("meta" in json) || !json.meta || typeof json.meta !== "object" ||
+      !("series_id" in json.meta) || json.meta.series_id !== "T10Y2Y" ||
+      !("data_as_of" in json.meta) || typeof json.meta.data_as_of !== "string" || !isValidDate(json.meta.data_as_of) ||
+      !("count" in json.meta) || json.meta.count !== json.data.length ||
+      !("date_range" in json.meta) || !Array.isArray(json.meta.date_range) || json.meta.date_range.length !== 2) {
+    throw new Error("Invalid or empty FRED T10Y2Y spread JSON");
+  }
+  const dates = new Set<string>();
+  const records = json.data.map((row: unknown, index: number): FredSpreadRecord => {
+    if (!row || typeof row !== "object" || !("Date" in row) || typeof row.Date !== "string" ||
+        !isValidDate(row.Date) || dates.has(row.Date) ||
+        !("Spread" in row) || !isFiniteNumber(row.Spread) || row.Spread < -20 || row.Spread > 20) {
+      throw new Error(`Invalid FRED T10Y2Y spread JSON row ${index + 1}`);
+    }
+    dates.add(row.Date);
+    return { date: row.Date, spread: row.Spread };
+  }).sort((a, b) => a.date.localeCompare(b.date));
+  if (json.meta.date_range[0] !== records[0].date || json.meta.date_range[1] !== records[records.length - 1].date ||
+      json.meta.data_as_of !== records[records.length - 1].date) {
+    throw new Error("FRED T10Y2Y spread metadata does not match records");
+  }
+  return records;
+}

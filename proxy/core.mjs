@@ -65,6 +65,14 @@ async function getJson(url, headers) {
   }
 }
 
+function lookupHandleMap(map, handle) {
+  if (!map || typeof map !== "object") return "";
+  if (typeof map[handle] === "string") return map[handle];
+  const lower = handle.toLowerCase();
+  const key = Object.keys(map).find((candidate) => candidate.toLowerCase() === lower);
+  return key && typeof map[key] === "string" ? map[key] : "";
+}
+
 async function fetchXquik(body) {
   const base = checkUrl(body.baseUrl, DEFAULT_XQUIK_BASE);
   const apiKey = String(body.apiKey || "").trim();
@@ -72,11 +80,12 @@ async function fetchXquik(body) {
   const accounts = Array.isArray(body.accounts) ? body.accounts.map(String) : [];
   if (accounts.length === 0) throw new Error("No accounts requested");
   const perAccount = Math.min(Math.max(Number(body.perAccount) || 20, 5), 100);
+  const includeProfiles = body.includeProfiles !== false;
   const headers = { "x-api-key": apiKey, Accept: "application/json" };
   const results = [];
   for (const handle of accounts) {
     try {
-      const profile = await getJson(`${base}/x/users/${encodeURIComponent(handle)}`, headers);
+      const profile = includeProfiles ? await getJson(`${base}/x/users/${encodeURIComponent(handle)}`, headers) : null;
       const tweetsResponse = await getJson(
         `${base}/x/users/${encodeURIComponent(handle)}/tweets?pageSize=${perAccount}&replies=exclude&retweets=exclude`,
         headers,
@@ -100,18 +109,27 @@ async function fetchXdev(body) {
   const accounts = Array.isArray(body.accounts) ? body.accounts.map(String) : [];
   if (accounts.length === 0) throw new Error("No accounts requested");
   const perAccount = Math.min(Math.max(Number(body.perAccount) || 20, 5), 100);
+  const includeProfiles = body.includeProfiles !== false;
   const headers = { Authorization: `Bearer ${bearer}`, Accept: "application/json" };
   const results = [];
   for (const handle of accounts) {
     try {
-      const profileResponse = await getJson(
-        `${base}/users/by/username/${encodeURIComponent(handle)}?user.fields=description,public_metrics,verified,profile_image_url`,
-        headers,
-      );
-      const profile = profileResponse.data || null;
-      if (!profile || !profile.id) throw new Error(`Account @${handle} was not found`);
+      let profile = null;
+      let userId = lookupHandleMap(body.userIds, handle);
+      if (includeProfiles || !userId) {
+        const profileResponse = await getJson(
+          `${base}/users/by/username/${encodeURIComponent(handle)}?user.fields=description,public_metrics,verified,profile_image_url`,
+          headers,
+        );
+        profile = profileResponse.data || null;
+        if (!profile || !profile.id) throw new Error(`Account @${handle} was not found`);
+        userId = String(profile.id);
+      }
+      const sinceId = lookupHandleMap(body.sinceIds, handle);
+      let timelineUrl = `${base}/users/${encodeURIComponent(String(userId))}/tweets?max_results=${perAccount}&exclude=retweets,replies&tweet.fields=created_at,public_metrics,lang,author_id,note_tweet,referenced_tweets`;
+      if (/^\d+$/.test(sinceId)) timelineUrl += `&since_id=${encodeURIComponent(sinceId)}`;
       const tweetsResponse = await getJson(
-        `${base}/users/${encodeURIComponent(String(profile.id))}/tweets?max_results=${perAccount}&exclude=retweets,replies&tweet.fields=created_at,public_metrics,lang,author_id,note_tweet,referenced_tweets`,
+        timelineUrl,
         headers,
       );
       results.push({ handle, profile, tweets: Array.isArray(tweetsResponse.data) ? tweetsResponse.data : [] });

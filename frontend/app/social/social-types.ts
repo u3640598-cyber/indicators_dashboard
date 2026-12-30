@@ -72,6 +72,7 @@ export type SocialSettings = {
   xdevToken: string;
   xdevBase: string;
   proxyUrl: string;
+  autoRefresh: boolean;
 };
 
 export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = {
@@ -81,6 +82,7 @@ export const DEFAULT_SOCIAL_SETTINGS: SocialSettings = {
   xdevToken: "",
   xdevBase: "https://api.x.com/2",
   proxyUrl: "",
+  autoRefresh: true,
 };
 
 export const SOCIAL_ACCOUNT_HANDLES = ["BillAckman", "HAOHONG_CFA", "realDonaldTrump", "elonmusk"] as const;
@@ -202,4 +204,22 @@ export function normalizeProviderResponse(payload: ProviderFetchResponse, baseAc
   const accounts = baseAccounts.map((account) => nextAccounts.get(account.id) ?? account);
   const posts = Array.from(postsById.values()).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   return { accounts, posts };
+}
+
+export function mergeSocialPosts(incoming: SocialPost[], existing: SocialPost[], maxPosts = 160): SocialPost[] {
+  const byId = new Map<string, SocialPost>();
+  for (const post of existing) byId.set(post.id, post);
+  for (const post of incoming) byId.set(post.id, post);
+  return Array.from(byId.values())
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, maxPosts);
+}
+
+export function latestPostIdByHandle(posts: SocialPost[]): Record<string, string> {
+  const latest: Record<string, string> = {};
+  const sorted = [...posts].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  for (const post of sorted) {
+    if (!latest[post.handle] && /^\d+$/.test(post.id)) latest[post.handle] = post.id;
+  }
+  return latest;
 }
