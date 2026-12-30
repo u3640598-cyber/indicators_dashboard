@@ -23,7 +23,9 @@ Then in the website:
 
 For **Perspectives → Report View → 从 API 获取**, set the same
 `http://127.0.0.1:8787` in **报告 API 代理地址** to call APIs that do not allow
-browser CORS.
+browser CORS. The same proxy address also powers the **智能体来源 (institution ×
+file type)** panel: HTML search pages use `/fetch/report`, and official PDF
+downloads (e.g. BlackRock Weekly Commentary) use `/fetch/document`.
 
 The proxy keeps no credentials in memory/disk and logs nothing by default. It
 binds to `127.0.0.1` by default. Do not expose it publicly without adding your
@@ -41,6 +43,7 @@ Endpoints:
 - `GET /health`
 - `POST /fetch/social` — `{provider: "xquik"|"xdev", apiKey|bearerToken, baseUrl, accounts, perAccount}`
 - `POST /fetch/report` — `{url, headers}` → `{ok, status, bodyText}`
+- `POST /fetch/document` — `{url}` → `{ok, status, contentType, fileName, size, base64}` (≤ 20 MB)
 
 Environment: `PORT` (default `8787`), `HOST` (default `127.0.0.1`),
 `ALLOWED_ORIGIN` (default `*`).

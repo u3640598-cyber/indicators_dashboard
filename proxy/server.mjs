@@ -42,6 +42,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(port, host, () => {
   console.log(`Market Panel API proxy listening on http://${host}:${port}`);
-  console.log("Endpoints: POST /fetch/social, POST /fetch/report, GET /health");
+  console.log("Endpoints: POST /fetch/social, POST /fetch/report, POST /fetch/document, GET /health");
   console.log("No credentials are stored. Use only on a trusted machine / network.");
 });

@@ -51,6 +51,7 @@ export type ReportAuthMode = "bearer" | "x-api-key" | "query-apikey" | "none";
 
 export type ReportApiSettings = {
   provider: ReportApiProvider;
+  apiName: string;
   endpoint: string;
   apiKey: string;
   authMode: ReportAuthMode;
@@ -65,6 +66,7 @@ export const DEFAULT_REPORT_ENDPOINTS = {
 
 export const DEFAULT_REPORT_API_SETTINGS: ReportApiSettings = {
   provider: "demo",
+  apiName: "本网站",
   endpoint: "",
   apiKey: "",
   authMode: "bearer",

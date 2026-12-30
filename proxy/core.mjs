@@ -9,6 +9,7 @@
  */
 
 const MAX_BODY_BYTES = 128 * 1024;
+const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
 const DEFAULT_XQUIK_BASE = "https://xquik.com/api/v1";
 const DEFAULT_XDEV_BASE = "https://api.x.com/2";
 const ALLOWED_FORWARD_HEADERS = new Set(["accept", "authorization", "x-api-key", "x-quik-api-key", "api-key"]);
@@ -172,6 +173,59 @@ async function fetchReport(body) {
   }
 }
 
+function arrayBufferToBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function fetchDocument(body) {
+  let url;
+  try {
+    url = new URL(String(body.url || ""));
+  } catch {
+    return json(400, { ok: false, error: "Invalid document URL" });
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    return json(400, { ok: false, error: "Only http(s) URLs are supported" });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 60000);
+  try {
+    const response = await fetch(url.toString(), {
+      method: "GET",
+      headers: { Accept: String(body.accept || "application/pdf,application/octet-stream,*/*"), "User-Agent": "Mozilla/5.0 (compatible; MarketPanel/1.0)" },
+      signal: controller.signal,
+      redirect: "follow",
+    });
+    const buffer = await response.arrayBuffer();
+    if (!response.ok) {
+      return json(200, { ok: false, status: response.status, contentType: response.headers.get("content-type") || "", error: `HTTP ${response.status}` });
+    }
+    if (buffer.byteLength > MAX_DOCUMENT_BYTES) {
+      return json(413, { ok: false, error: "Document is larger than the 20 MB proxy limit" });
+    }
+    const disposition = response.headers.get("content-disposition") || "";
+    const nameMatch = /filename\*?=(?:UTF-8'')?["']?([^"';]+)/i.exec(disposition);
+    return json(200, {
+      ok: true,
+      status: response.status,
+      contentType: response.headers.get("content-type") || "",
+      fileName: nameMatch ? decodeURIComponent(nameMatch[1]) : "",
+      size: buffer.byteLength,
+      base64: arrayBufferToBase64(buffer),
+    });
+  } catch (error) {
+    return json(502, { ok: false, error: `Document fetch failed: ${error instanceof Error ? error.message : String(error)}` });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function handleRequest(request, { allowedOrigin = "*" } = {}) {
   const headers = cors(allowedOrigin);
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -179,8 +233,8 @@ export async function handleRequest(request, { allowedOrigin = "*" } = {}) {
   if (request.method === "GET" && url.pathname === "/health") {
     return json(200, { ok: true, service: "market-panel-api-proxy" }, headers);
   }
-  if (request.method !== "POST" || !["/fetch/social", "/fetch/report"].includes(url.pathname)) {
-    return json(404, { error: "Not found. Use POST /fetch/social or POST /fetch/report." }, headers);
+  if (request.method !== "POST" || !["/fetch/social", "/fetch/report", "/fetch/document"].includes(url.pathname)) {
+    return json(404, { error: "Not found. Use POST /fetch/social, POST /fetch/report or POST /fetch/document." }, headers);
   }
   const declaredLength = Number(request.headers.get("content-length") || 0);
   if (declaredLength > MAX_BODY_BYTES) return json(413, { error: "Request body too large" }, headers);
@@ -198,8 +252,10 @@ export async function handleRequest(request, { allowedOrigin = "*" } = {}) {
       if (body.provider === "xquik") response = await fetchXquik(body);
       else if (body.provider === "xdev") response = await fetchXdev(body);
       else response = json(400, { error: "provider must be xquik or xdev" });
-    } else {
+    } else if (url.pathname === "/fetch/report") {
       response = await fetchReport(body);
+    } else {
+      response = await fetchDocument(body);
     }
     const mergedHeaders = new Headers(response.headers);
     for (const [key, value] of Object.entries(headers)) mergedHeaders.set(key, value);

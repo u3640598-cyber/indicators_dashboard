@@ -24,10 +24,23 @@ import {
   fetchReportApi,
   friendlyReportApiError,
   providerName,
+  reportApiDisplayName,
   readStoredReportSettings,
   resolvedEndpoint,
   saveStoredReportSettings,
 } from "./reports-api";
+import {
+  FILE_TYPE_SUGGESTIONS,
+  createAgentSource,
+  fetchExternalDocument,
+  fetchExternalText,
+  filterNewsItems,
+  parseBlackRockWeeklyPage,
+  parseGoogleNewsRss,
+  readAgentSources,
+  saveAgentSources,
+  type AgentReportSource,
+} from "./source-agent";
 
 type Status = { kind: "idle" | "loading" | "success" | "error" | "warning"; message: string };
 
@@ -35,6 +48,13 @@ function displayDate(value: string | null | undefined): string {
   if (!value) return "日期未注明";
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value.replaceAll("-", ".");
   return value;
+}
+
+function shortCheckedTime(value: string | null | undefined): string {
+  if (!value) return "";
+  const time = Date.parse(value);
+  if (!Number.isFinite(time)) return "";
+  return new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(time));
 }
 
 function newId(prefix: string): string {
@@ -151,6 +171,11 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
   const [apiForm, setApiForm] = useState<ReportApiSettings>(DEFAULT_REPORT_API_SETTINGS);
   const [apiStatus, setApiStatus] = useState<Status>({ kind: "idle", message: "" });
   const [uploadStatus, setUploadStatus] = useState<Status>({ kind: "idle", message: "" });
+  const [agentSources, setAgentSources] = useState<AgentReportSource[]>([]);
+  const [agentInstitution, setAgentInstitution] = useState("");
+  const [agentFileType, setAgentFileType] = useState("Weekly Commentary");
+  const [agentBusy, setAgentBusy] = useState<string | null>(null);
+  const [agentStatus, setAgentStatus] = useState<Status>({ kind: "idle", message: "" });
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -160,6 +185,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
     const stored = readStoredReportSettings();
     setApiSettings(stored);
     setApiForm(stored);
+    setAgentSources(readAgentSources());
   }, []);
 
   useEffect(() => {
@@ -222,6 +248,11 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
     setApiForm((current) => ({
       ...current,
       provider,
+      apiName: provider === "demo"
+        ? current.apiName
+        : provider === "custom"
+          ? (current.provider === "custom" ? current.apiName : "本网站")
+          : providerName(provider),
       endpoint: provider === "demo"
         ? ""
         : provider === "custom"
@@ -233,6 +264,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
   function persistApiForm() {
     const next: ReportApiSettings = {
       ...apiForm,
+      apiName: apiForm.apiName.trim() || "本网站",
       endpoint: apiForm.endpoint.trim(),
       apiKey: apiForm.apiKey.trim(),
       proxyUrl: apiForm.proxyUrl.trim().replace(/\/+$/, ""),
@@ -247,12 +279,14 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
     if (apiForm.provider === "demo") {
       setReports(initialReports);
       setInstitutionFilter("all");
+      setSideFilter("all");
       setQuery("");
       setApiStatus({ kind: "success", message: `已重新载入 ${initialReports.length} 份内置报告。` });
       return;
     }
     const saved = persistApiForm();
-    setApiStatus({ kind: "loading", message: `正在请求 ${providerName(saved.provider)}${saved.proxyUrl ? "（经由代理）" : ""}…` });
+    const apiLabel = reportApiDisplayName(saved);
+    setApiStatus({ kind: "loading", message: `正在请求 ${apiLabel}${saved.proxyUrl ? "（经由代理）" : ""}…` });
     try {
       const rawReports = await fetchReportApi(saved);
       const providerKey = saved.provider;
@@ -260,16 +294,17 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       let recognizedCount = 0;
       for (const raw of rawReports) {
         const file = raw.url && /\.pdf(?:\?|$)/i.test(raw.url) ? { url: raw.url, kind: "pdf" as const } : undefined;
-        const report = createLibraryReport(raw, "api", `${providerName(saved.provider)}${raw.providedInstitution ? ` · ${raw.providedInstitution}` : ""}`, undefined, file);
+        const report = createLibraryReport(raw, "api", `${apiLabel}${raw.providedInstitution ? ` · ${raw.providedInstitution}` : ""}`, undefined, file);
         added.push(report);
         if (classifyInstitution(raw.text, raw.fileName ?? "").institutionId) recognizedCount += 1;
       }
       setReports((current) => [...added, ...current]);
       setInstitutionFilter("all");
+      setSideFilter("all");
       setQuery("");
       setApiStatus({
         kind: "success",
-        message: `已从 ${providerName(saved.provider)} 获取 ${added.length} 份报告，其中 ${recognizedCount} 份自动识别到机构；已加入顶部报告库（API 来源：${providerKey}）。`,
+        message: `已从「${apiLabel}」获取 ${added.length} 份报告，其中 ${recognizedCount} 份自动识别到机构；已加入顶部报告库（API 来源：${providerKey}）。`,
       });
       setAddMode("api");
     } catch (error) {
@@ -336,6 +371,163 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
     if (event.dataTransfer.files?.length) void handleFiles(Array.from(event.dataTransfer.files));
   }
 
+  function updateAgentSources(updater: (current: AgentReportSource[]) => AgentReportSource[]) {
+    setAgentSources((current) => {
+      const next = updater(current);
+      saveAgentSources(next);
+      return next;
+    });
+  }
+
+  function reportDedupeKey(report: LibraryReport): string {
+    return `${report.url ?? ""}|${report.title.trim().toLowerCase()}|${report.fileName ?? ""}`;
+  }
+
+  async function collectAgentReports(source: AgentReportSource): Promise<{ reports: LibraryReport[]; note: string }> {
+    const proxyUrl = apiForm.proxyUrl.trim();
+    if (source.method === "blackrock-weekly") {
+      const html = await fetchExternalText(source.landingUrl, proxyUrl, "text/html,application/xhtml+xml");
+      const document = parseBlackRockWeeklyPage(html, source.landingUrl);
+      if (!document) throw new Error("官网页面中暂未找到最新的 Weekly Commentary PDF 链接。");
+      const downloaded = await fetchExternalDocument(document.url, proxyUrl);
+      const fileName = document.fileName || downloaded.fileName || "blackrock-weekly-commentary.pdf";
+      const file = new File([downloaded.bytes], fileName, { type: "application/pdf" });
+      const parsed = await parseReportFile(file);
+      const metadata = extractReportMetadata(parsed.text, file.name);
+      const blobUrl = URL.createObjectURL(file);
+      blobUrlsRef.current.push(blobUrl);
+      const report = createLibraryReport(
+        {
+          title: document.title || metadata.title,
+          text: parsed.text,
+          fileName,
+          publishedDate: document.publishedDate ?? metadata.publishedDate,
+          pages: parsed.pages,
+          reportType: source.fileType || metadata.reportType,
+          url: document.url,
+          providedInstitution: source.institution,
+        },
+        "api",
+        `智能体来源 · ${source.name}`,
+        newId("api"),
+        { url: blobUrl, kind: "pdf" },
+      );
+      return {
+        reports: [report],
+        note: `已下载官方 PDF《${document.title}》${document.publishedDate ? `（${document.publishedDate}）` : ""}`,
+      };
+    }
+    const xml = await fetchExternalText(source.feedUrl, proxyUrl, "application/rss+xml,application/xml,text/xml");
+    const items = parseGoogleNewsRss(xml, 20);
+    const matched = filterNewsItems(items, source.fileType, 3);
+    if (matched.length === 0) {
+      return { reports: [], note: `搜索到 ${items.length} 条结果，但没有匹配“${source.fileType}”的条目` };
+    }
+    const reports = matched.map((item) => createLibraryReport(
+      {
+        title: item.title,
+        text: `${item.title}\n\n${item.description}${item.source ? `\n\n来源：${item.source}` : ""}`,
+        fileName: null,
+        publishedDate: item.publishedDate,
+        pages: null,
+        reportType: source.fileType,
+        url: item.url,
+        providedInstitution: source.institution,
+      },
+      "api",
+      `智能体来源 · ${source.name}`,
+      newId("api"),
+      { url: null, kind: "text" },
+    ));
+    return {
+      reports,
+      note: `找到 ${matched.length} 条「${source.fileType}」相关公开结果${matched[0].publishedDate ? `，最新日期 ${matched[0].publishedDate}` : ""}`,
+    };
+  }
+
+  async function refreshAgentSources(sources: AgentReportSource[], intro: string) {
+    if (sources.length === 0) {
+      setAgentStatus({ kind: "warning", message: "没有已开启的智能体来源，请先打开至少一个来源开关。" });
+      return;
+    }
+    setAgentBusy(sources.length === 1 ? `refresh-${sources[0].id}` : "refresh-all");
+    setAgentStatus({ kind: "loading", message: intro });
+    saveStoredReportSettings({
+      ...apiForm,
+      apiName: apiForm.apiName.trim() || "本网站",
+      proxyUrl: apiForm.proxyUrl.trim().replace(/\/+$/, ""),
+    });
+    const collected: LibraryReport[] = [];
+    const notes: string[] = [];
+    let failures = 0;
+    for (const source of sources) {
+      try {
+        const result = await collectAgentReports(source);
+        collected.push(...result.reports);
+        notes.push(`${source.name}：${result.note}`);
+        updateAgentSources((current) => current.map((item) => item.id === source.id
+          ? { ...item, lastCheckedAt: new Date().toISOString(), lastStatus: result.note.slice(0, 200), lastCount: result.reports.length }
+          : item));
+      } catch (error) {
+        failures += 1;
+        const message = error instanceof Error ? error.message : String(error);
+        notes.push(`${source.name}：失败（${message}）`);
+        updateAgentSources((current) => current.map((item) => item.id === source.id
+          ? { ...item, lastCheckedAt: new Date().toISOString(), lastStatus: `失败：${message}`.slice(0, 200), lastCount: 0 }
+          : item));
+      }
+    }
+    const seen = new Set(reports.map(reportDedupeKey));
+    const unique = collected.filter((report) => {
+      const key = reportDedupeKey(report);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (unique.length > 0) {
+      setReports((current) => {
+        const existingKeys = new Set(current.map(reportDedupeKey));
+        const incoming = unique.filter((report) => !existingKeys.has(reportDedupeKey(report)));
+        return incoming.length > 0 ? [...incoming, ...current] : current;
+      });
+      setInstitutionFilter("all");
+      setSideFilter("all");
+      setQuery("");
+    }
+    const duplicateCount = Math.max(0, collected.length - unique.length);
+    const summary = `已处理 ${sources.length} 个来源，新增 ${unique.length} 份报告${duplicateCount > 0 ? `（${duplicateCount} 份已在报告库中）` : ""}。`;
+    setAgentStatus({ kind: failures > 0 ? (unique.length > 0 || collected.length > 0 ? "warning" : "error") : "success", message: `${summary} ${notes.join("；")}` });
+    setAgentBusy(null);
+  }
+
+  async function generateAgentSource() {
+    if (!agentInstitution.trim()) {
+      setAgentStatus({ kind: "error", message: "请先填写机构名称，例如 BlackRock、MS、JPM 或 Point72。" });
+      return;
+    }
+    if (!agentFileType.trim()) {
+      setAgentStatus({ kind: "error", message: "请填写文件类型，例如 Weekly Commentary。" });
+      return;
+    }
+    const created = createAgentSource({ institution: agentInstitution, fileType: agentFileType, existingSources: agentSources });
+    updateAgentSources((current) => [...current, created]);
+    setAgentInstitution("");
+    await refreshAgentSources([created], `已生成 API 选项「${created.name}」，正在自动搜索并获取最新文件…`);
+  }
+
+  function toggleAgentSource(id: string, enabled: boolean) {
+    updateAgentSources((current) => current.map((source) => source.id === id ? { ...source, enabled } : source));
+  }
+
+  function removeAgentSource(id: string) {
+    updateAgentSources((current) => current.filter((source) => source.id !== id));
+  }
+
+  async function refreshAllAgentSources() {
+    const enabledSources = agentSources.filter((source) => source.enabled);
+    await refreshAgentSources(enabledSources, `正在刷新 ${enabledSources.length} 个已开启的智能体来源…`);
+  }
+
   return (
     <main className="dashboard view-dashboard reports-view">
       <div className="view-head">
@@ -365,6 +557,107 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
             </div>
             <button type="button" className="icon-button" aria-label="关闭 API 面板" onClick={() => setAddMode(null)}>×</button>
           </div>
+
+          <div className="agent-source-panel" aria-labelledby="agent-source-title">
+            <div className="agent-source-head">
+              <div>
+                <div className="section-kicker">REPORT SOURCE · AGENT</div>
+                <h3 id="agent-source-title">机构 × 文件类型 · 自动生成 API 来源</h3>
+                <p>写下机构与文件类型，智能体会自动到对应官网域名搜索最新公开内容，并生成一个可随时开启 / 关闭的 API-style 来源。BlackRock Weekly Commentary 会直接解析官网最新 PDF 并下载进报告库；其他机构生成公开搜索 / RSS 来源并读取最新结果。跨域读取请填写下方「API 代理地址」（本地可用 proxy/server.mjs）。</p>
+              </div>
+              <span className="agent-source-badge">本地规则智能体</span>
+            </div>
+            <form className="agent-source-form" onSubmit={(event) => { event.preventDefault(); void generateAgentSource(); }}>
+              <label className="form-field">
+                <span>机构</span>
+                <input
+                  type="text"
+                  value={agentInstitution}
+                  onChange={(event) => setAgentInstitution(event.target.value)}
+                  placeholder="例如 BlackRock / MS / JPM / Point72"
+                  list="agent-institution-list"
+                  spellCheck={false}
+                />
+              </label>
+              <datalist id="agent-institution-list">
+                <option value="BlackRock" />
+                <option value="MS" />
+                <option value="JPM" />
+                <option value="Point72" />
+              </datalist>
+              <label className="form-field">
+                <span>文件类型</span>
+                <input
+                  type="text"
+                  value={agentFileType}
+                  onChange={(event) => setAgentFileType(event.target.value)}
+                  placeholder="例如 Weekly Commentary / Investment Outlook"
+                  list="agent-filetype-list"
+                  spellCheck={false}
+                />
+              </label>
+              <datalist id="agent-filetype-list">
+                {FILE_TYPE_SUGGESTIONS.map((type) => <option key={type} value={type} />)}
+              </datalist>
+              <label className="form-field">
+                <span>API 代理地址（跨域读取用）</span>
+                <input
+                  type="url"
+                  value={apiForm.proxyUrl}
+                  onChange={(event) => setApiForm((current) => ({ ...current, proxyUrl: event.target.value }))}
+                  placeholder="例如 http://127.0.0.1:8787"
+                  spellCheck={false}
+                />
+              </label>
+              <button type="submit" className="btn btn-primary btn-small agent-source-generate" disabled={agentBusy !== null}>
+                {agentBusy !== null ? (agentBusy === "refresh-all" ? "刷新来源中…" : "智能体搜索中…") : "智能搜索并生成 API 选项"}
+              </button>
+            </form>
+            <p className="agent-source-tip">命名规则：机构-文件类型（例如 BlackRock-Weekly Commentary）；名称重复时自动追加（1）、（2）…。生成后可在下方随时开关；关闭的来源不参与刷新，但已加入报告库的报告会保留。</p>
+            {agentStatus.message && <div className={`status-banner status-${agentStatus.kind}`} role={agentStatus.kind === "error" ? "alert" : "status"}>{agentStatus.message}</div>}
+            {agentSources.length > 0 && (
+              <div className="agent-source-list-wrap">
+                <div className="agent-source-list-head">
+                  <strong>我的 API 来源 <span>{agentSources.filter((source) => source.enabled).length} / {agentSources.length} 已开启</span></strong>
+                  <button type="button" className="btn btn-secondary btn-small" disabled={agentBusy !== null || !agentSources.some((source) => source.enabled)} onClick={() => void refreshAllAgentSources()}>
+                    {agentBusy === "refresh-all" ? "刷新中…" : "获取已开启来源的最新文件"}
+                  </button>
+                </div>
+                <ul className="agent-source-list">
+                  {agentSources.map((source) => (
+                    <li key={source.id} className={`agent-source-row${source.enabled ? " enabled" : " disabled"}`}>
+                      <label className="agent-source-toggle">
+                        <input type="checkbox" checked={source.enabled} onChange={(event) => toggleAgentSource(source.id, event.target.checked)} />
+                        <span className="agent-toggle-track" aria-hidden="true"><span /></span>
+                        <span className="agent-source-main">
+                          <strong>{source.name}</strong>
+                          <small>
+                            {source.method === "blackrock-weekly" ? "官方 Weekly PDF 适配器" : "公开搜索 / RSS 适配器"}
+                            {" · "}{source.enabled ? "已开启" : "已关闭"}
+                            {source.lastCheckedAt ? ` · 上次 ${shortCheckedTime(source.lastCheckedAt)}` : ""}
+                          </small>
+                          <em>{source.lastStatus ?? source.note}</em>
+                        </span>
+                      </label>
+                      <div className="agent-source-actions">
+                        <a className="agent-source-link" href={source.landingUrl} target="_blank" rel="noreferrer">{source.domain ? "官网 ↗" : "搜索 ↗"}</a>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-small"
+                          disabled={!source.enabled || agentBusy !== null}
+                          onClick={() => void refreshAgentSources([source], `正在刷新「${source.name}」…`)}
+                        >
+                          {agentBusy === `refresh-${source.id}` ? "刷新中…" : "刷新"}
+                        </button>
+                        <button type="button" className="btn btn-ghost btn-small" disabled={agentBusy !== null} onClick={() => removeAgentSource(source.id)}>删除</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
           <div className="provider-pills" role="group" aria-label="报告 API 类型">
             {([
               ["demo", "Demo 内置报告"],
@@ -392,6 +685,16 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
           ) : (
             <form className="report-api-form" onSubmit={(event) => { event.preventDefault(); void loadFromApi(); }}>
               <div className="form-grid">
+                <label className="form-field form-field-wide">
+                  <span>API 备注（名称）</span>
+                  <input
+                    type="text"
+                    value={apiForm.apiName}
+                    onChange={(event) => setApiForm((current) => ({ ...current, apiName: event.target.value }))}
+                    placeholder="默认：本网站"
+                    spellCheck={false}
+                  />
+                </label>
                 <label className="form-field form-field-wide">
                   <span>Endpoint URL</span>
                   <input

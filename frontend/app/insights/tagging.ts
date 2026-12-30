@@ -198,7 +198,9 @@ export function postSummary(text: string): string | null {
 }
 
 export function buildReportFallbackInsights(text: string): ReportInsights {
-  const flat = text.replace(/\s+/g, " ").trim();
+  let flat = text.replace(/\s+/g, " ").trim();
+  const commentaryHeadline = flat.toLowerCase().indexOf("weekly commentary");
+  if (commentaryHeadline > 0 && commentaryHeadline < 1000) flat = flat.slice(commentaryHeadline);
   const tagged = tagFinancialText(flat, 4);
   const summary = flat.length > 300 ? `${flat.slice(0, 300).trimEnd()}…` : flat;
   return {

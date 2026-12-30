@@ -4,25 +4,31 @@ import { useEffect, useMemo, useState } from "react";
 import { buildInstrumentAlerts, type AlertInstrumentId, type InstrumentAlert } from "./alert-matching";
 import type { SocialAccount, SocialPost } from "../social/social-types";
 
-const CLEARED_STORAGE_KEY = "panel.alert-cleared.v1";
+const READ_STORAGE_KEY = "panel.alert-read.v1";
 
-function readClearedAt(instrumentId: AlertInstrumentId): string {
-  if (typeof window === "undefined") return "";
+function readReadIds(instrumentId: AlertInstrumentId): Set<string> {
+  if (typeof window === "undefined") return new Set();
   try {
-    const raw = window.localStorage.getItem(CLEARED_STORAGE_KEY);
-    if (!raw) return "";
+    const raw = window.localStorage.getItem(READ_STORAGE_KEY);
+    if (!raw) return new Set();
     const parsed = JSON.parse(raw) as Record<string, unknown>;
-    return typeof parsed[instrumentId] === "string" ? parsed[instrumentId] : "";
+    const ids = parsed[instrumentId];
+    return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : []);
   } catch {
-    return "";
+    return new Set();
   }
 }
 
-function filterUnread<T extends { post: { createdAt: string } }>(items: T[], clearedAt: string): T[] {
-  if (!clearedAt) return items;
-  const clearedTime = Date.parse(clearedAt);
-  if (!Number.isFinite(clearedTime)) return items;
-  return items.filter((item) => Date.parse(item.post.createdAt) > clearedTime);
+function writeReadIds(instrumentId: AlertInstrumentId, ids: Set<string>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.localStorage.getItem(READ_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    map[instrumentId] = Array.from(ids);
+    window.localStorage.setItem(READ_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Storage may be unavailable; the cleared state still applies for this page session.
+  }
 }
 
 function formatWidgetTime(iso: string): string {
@@ -67,33 +73,34 @@ export default function AlertWidget({
   const [expanded, setExpanded] = useState(false);
   const [showFloating, setShowFloating] = useState(false);
   const [floatingOpen, setFloatingOpen] = useState(false);
-  const [clearedAt, setClearedAt] = useState("");
+  const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const allAlerts = useMemo(() => buildInstrumentAlerts(posts, accounts, instrumentId), [posts, accounts, instrumentId]);
-  const alerts = useMemo(() => filterUnread(allAlerts, clearedAt), [allAlerts, clearedAt]);
+  const alerts = allAlerts;
+  const unreadCount = useMemo(() => alerts.filter((alert) => !readIds.has(alert.post.id)).length, [alerts, readIds]);
   const pinned = focusPostId ? alerts.find((alert) => alert.post.id === focusPostId) : undefined;
   const base = expanded ? alerts : alerts.slice(0, 2);
   const visible = pinned && !base.some((alert) => alert.post.id === pinned.post.id)
     ? [pinned, ...base].slice(0, expanded ? alerts.length : 2)
     : base;
-  const badgeText = alerts.length > 10 ? "10+" : String(alerts.length);
+  const badgeText = unreadCount > 10 ? "10+" : String(unreadCount);
 
   useEffect(() => {
-    setClearedAt(readClearedAt(instrumentId));
+    setReadIds(readReadIds(instrumentId));
   }, [instrumentId]);
 
-  function clearAlerts() {
-    const now = new Date().toISOString();
-    setClearedAt(now);
-    setExpanded(false);
-    setFloatingOpen(false);
-    try {
-      const raw = window.localStorage.getItem(CLEARED_STORAGE_KEY);
-      const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
-      map[instrumentId] = now;
-      window.localStorage.setItem(CLEARED_STORAGE_KEY, JSON.stringify(map));
-    } catch {
-      // Storage may be unavailable; clearing still applies for the current page session.
-    }
+  function updateReadIds(mutator: (next: Set<string>) => void) {
+    setReadIds((current) => {
+      const next = new Set(current);
+      mutator(next);
+      writeReadIds(instrumentId, next);
+      return next;
+    });
+  }
+
+  function clearAllAlerts() {
+    updateReadIds((next) => {
+      for (const alert of allAlerts) next.add(alert.post.id);
+    });
   }
 
   useEffect(() => {
@@ -125,11 +132,12 @@ export default function AlertWidget({
   }, [instrumentId, pinned]);
 
   function renderAlertItem({ post, account, matched }: InstrumentAlert, prefix: string) {
+    const isRead = readIds.has(post.id);
     return (
       <li
         key={`${prefix}-${post.id}`}
         id={`${prefix}-${instrumentId}-${post.id}`}
-        className={`alert-widget-item${focusPostId === post.id ? " focused" : ""}`}
+        className={`alert-widget-item${focusPostId === post.id ? " focused" : ""}${isRead ? " cleared" : ""}`}
       >
         <a href={socialPostHref(post.id)} className="alert-widget-link" title="跳转到 Perspectives · Social Media 中的这条帖子">
           <span className="alert-widget-meta">
@@ -145,6 +153,18 @@ export default function AlertWidget({
             <em>↗ 到 Perspectives 查看原帖</em>
           </span>
         </a>
+        {isRead ? (
+          <span className="alert-item-cleared-mark">已清除</span>
+        ) : (
+          <button
+            type="button"
+            className="alert-item-clear-button"
+            title="清除这一条提醒（消息保留，只去掉未读红点）"
+            onClick={() => updateReadIds((next) => next.add(post.id))}
+          >
+            清除
+          </button>
+        )}
       </li>
     );
   }
@@ -157,19 +177,17 @@ export default function AlertWidget({
             <span className="alert-widget-dot" aria-hidden="true" />
             <strong>Alert</strong>
             <span className="alert-widget-instrument">{instrumentName}</span>
-            <span className="alert-widget-count">{alerts.length}</span>
+            <span className="alert-widget-count" title={`${unreadCount} 条未读，共 ${alerts.length} 条`}>{unreadCount}/{alerts.length}</span>
           </div>
           <div className="alert-widget-actions">
-            {alerts.length > 0 && (
-              <button type="button" className="alert-clear-button" onClick={clearAlerts} title="清除当前通知，之后的新帖会重新显示">清除提醒</button>
+            {unreadCount > 0 && (
+              <button type="button" className="alert-clear-button" onClick={clearAllAlerts} title="全部标为已清除（消息仍保留，只移除未读红点）">全部清除</button>
             )}
             <a className="alert-widget-all" href="#perspectives/social">Perspectives →</a>
           </div>
         </div>
         {alerts.length === 0 ? (
-          <p className="alert-widget-empty">
-            {allAlerts.length > 0 && clearedAt ? "提醒已清除 · 新帖到达后会重新显示" : `暂无与 ${instrumentName} 相关的帖子`}
-          </p>
+          <p className="alert-widget-empty">暂无与 {instrumentName} 相关的帖子</p>
         ) : (
           <ul className="alert-widget-list">
             {visible.map((alert) => renderAlertItem(alert, "alert-widget-item"))}
@@ -187,13 +205,13 @@ export default function AlertWidget({
           <button
             type="button"
             className="alert-bell-button"
-            aria-label={`Alert 提醒：${instrumentName} 共 ${alerts.length} 条`}
+            aria-label={`Alert 提醒：${instrumentName} 共 ${alerts.length} 条，${unreadCount} 条未读`}
             aria-expanded={floatingOpen}
-            title={`Alert · ${instrumentName}（${alerts.length} 条）`}
+            title={`Alert · ${instrumentName}（${unreadCount} 条未读 / 共 ${alerts.length} 条）`}
             onClick={() => setFloatingOpen((value) => !value)}
           >
             <BellIcon />
-            {alerts.length > 0 && <span className="alert-bell-badge" aria-hidden="true">{badgeText}</span>}
+            {unreadCount > 0 && <span className="alert-bell-badge" aria-hidden="true">{badgeText}</span>}
           </button>
           {floatingOpen && (
             <div className="alert-popover" role="dialog" aria-label={`${instrumentName} Alert 提醒`}>
@@ -202,26 +220,24 @@ export default function AlertWidget({
                   <span className="alert-widget-dot" aria-hidden="true" />
                   <strong>Alert</strong>
                   <span className="alert-widget-instrument">{instrumentName}</span>
-                  <span className="alert-widget-count">{alerts.length}</span>
+                  <span className="alert-widget-count" title={`${unreadCount} 条未读，共 ${alerts.length} 条`}>{unreadCount}/{alerts.length}</span>
                 </div>
                 <div className="alert-popover-actions">
-                  {alerts.length > 0 && (
-                    <button type="button" className="alert-clear-button" onClick={clearAlerts}>清除提醒</button>
+                  {unreadCount > 0 && (
+                    <button type="button" className="alert-clear-button" onClick={clearAllAlerts} title="全部标为已清除（消息仍保留，只移除未读红点）">全部清除</button>
                   )}
                   <a className="alert-widget-all" href="#perspectives/social">Perspectives →</a>
                   <button type="button" className="icon-button alert-popover-close" aria-label="关闭 Alert 弹窗" onClick={() => setFloatingOpen(false)}>×</button>
                 </div>
               </div>
               {alerts.length === 0 ? (
-                <p className="alert-widget-empty">
-                  {allAlerts.length > 0 && clearedAt ? "提醒已清除 · 新帖到达后会重新显示" : `暂无与 ${instrumentName} 相关的帖子。新帖到达后这里会自动更新。`}
-                </p>
+                <p className="alert-widget-empty">暂无与 {instrumentName} 相关的帖子。新帖到达后这里会自动更新。</p>
               ) : (
                 <ul className="alert-widget-list alert-popover-list">
                   {alerts.map((alert) => renderAlertItem(alert, "alert-bell-item"))}
                 </ul>
               )}
-              <div className="alert-popover-foot">点击任意提醒 → 跳转到 Perspectives · Social Media 中对应的帖子</div>
+              <div className="alert-popover-foot">点击提醒跳转到对应帖子 · 红点只统计未清除的提醒；清除后消息仍保留</div>
             </div>
           )}
         </div>

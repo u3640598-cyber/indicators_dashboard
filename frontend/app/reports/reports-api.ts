@@ -14,8 +14,10 @@ export function readStoredReportSettings(): ReportApiSettings {
     if (!raw) return DEFAULT_REPORT_API_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<ReportApiSettings>;
     const provider = parsed.provider === "custom" || parsed.provider === "fmp" || parsed.provider === "alphavantage" ? parsed.provider : "demo";
+    const defaultName = provider === "fmp" ? "FMP 新闻 API" : provider === "alphavantage" ? "Alpha Vantage 新闻 API" : "本网站";
     return {
       provider,
+      apiName: typeof parsed.apiName === "string" && parsed.apiName.trim() ? parsed.apiName : defaultName,
       endpoint: typeof parsed.endpoint === "string" ? parsed.endpoint : "",
       apiKey: typeof parsed.apiKey === "string" ? parsed.apiKey : "",
       authMode: parsed.authMode === "x-api-key" || parsed.authMode === "query-apikey" || parsed.authMode === "none" ? parsed.authMode : "bearer",
@@ -39,6 +41,11 @@ export function providerName(provider: ReportApiSettings["provider"]): string {
   if (provider === "fmp") return "FMP 新闻 API";
   if (provider === "alphavantage") return "Alpha Vantage 新闻 API";
   return "Demo 内置报告";
+}
+
+export function reportApiDisplayName(settings: ReportApiSettings): string {
+  if (settings.provider === "custom") return settings.apiName.trim() || "本网站";
+  return providerName(settings.provider);
 }
 
 export function resolvedEndpoint(settings: ReportApiSettings): string {
