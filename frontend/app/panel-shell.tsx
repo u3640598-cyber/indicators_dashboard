@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import HsiDashboard from "./hsi-dashboard";
 import AssetDashboard, { type AssetProfile } from "./asset-dashboard";
 import type { AssetDailyRecord, AssetIndicatorRecord, FredSpreadRecord, SpxBreadthRecord } from "./asset-data";
 import type { BreadthRecord } from "./breadth-data";
@@ -12,12 +11,12 @@ import SocialView, { type SocialDataState } from "./social/social-view";
 import type { SocialSnapshot } from "./social/social-types";
 import ReportsView from "./reports/reports-view";
 import type { DemoReportBundle } from "./reports/reports-types";
-import LiveDashboardView from "./live-dashboard-view";
+import HsiLiveDashboard from "./live-dashboard-view";
 
 type TopSection = "indicators" | "perspectives";
 type IndicatorsTab = "indices" | "ticker";
 type IndexId = "hsi" | "spx";
-type PerspectivesTab = "social" | "reports" | "live";
+type PerspectivesTab = "social" | "reports";
 
 type PanelRoute = {
   top: TopSection;
@@ -60,16 +59,9 @@ function parseHash(hash: string): PanelRoute {
   if (parts[0] === "reports" || parts[0] === "report-view" || parts[0] === "report") {
     return { ...route, top: "perspectives", perspectivesTab: "reports" };
   }
-  if (parts[0] === "live" || parts[0] === "live-dashboard" || parts[0] === "terrence") {
-    return { ...route, top: "perspectives", perspectivesTab: "live" };
-  }
   if (parts[0] === "perspectives" || parts[0] === "view") {
     route.top = "perspectives";
-    route.perspectivesTab = parts[1] === "reports" || parts[1] === "report-view"
-      ? "reports"
-      : parts[1] === "live" || parts[1] === "live-dashboard"
-        ? "live"
-        : "social";
+    route.perspectivesTab = parts[1] === "reports" || parts[1] === "report-view" ? "reports" : "social";
     return route;
   }
   if (parts[0] === "indicators" || parts[0] === "indicator") {
@@ -104,7 +96,7 @@ export type PanelShellProps = {
   reports: DemoReportBundle;
 };
 
-export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelShellProps) {
+export default function PanelShell({ spx, ticker, social, reports }: PanelShellProps) {
   const [route, setRoute] = useState<PanelRoute>(DEFAULT_ROUTE);
   const [ready, setReady] = useState(false);
   const [socialData, setSocialData] = useState<SocialDataState>(() => ({
@@ -214,7 +206,7 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
                   onClick={() => updateRoute({ indexId: "hsi" })}
                 >
                   <span className="asset-pill-code">HSI</span>
-                  <span><strong>恒生指数</strong><small>香港 · 现有完整仪表盘</small></span>
+                  <span><strong>恒生指数</strong><small>香港 · Terrence 实时仪表盘</small></span>
                 </button>
                 <button
                   type="button"
@@ -251,22 +243,11 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
               >
                 Report View <small>机构研报</small>
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={route.perspectivesTab === "live"}
-                className={`subnav-tab${route.perspectivesTab === "live" ? " active" : ""}`}
-                onClick={() => updateRoute({ perspectivesTab: "live" })}
-              >
-                Live Dashboard <small>Terrence · 实时外部仪表盘</small>
-              </button>
             </div>
             <div className="subnav-context">
               {route.perspectivesTab === "social"
                 ? "X 公开观点流 · 5 个跟踪账号 · Tag / 账号 Filter"
-                : route.perspectivesTab === "reports"
-                  ? "机构研报库 · API / 智能体来源 · 机构识别小智能体"
-                  : "Terrence 的 Indicators Dashboard · iframe 实时嵌入 · 独立部署自动同步"}
+                : "机构研报库 · API / 智能体来源 · 机构识别小智能体"}
             </div>
           </div>
         )}
@@ -275,7 +256,7 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
       <div id="panel-content" role="tabpanel" aria-labelledby={route.top === "indicators" ? "tab-indicators" : "tab-perspectives"}>
         {route.top === "indicators" && route.indicatorsTab === "indices" && (
           route.indexId === "hsi"
-            ? <HsiDashboard {...hsi} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
+            ? <HsiLiveDashboard />
             : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} fredSpread={spx.fredSpread} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
         )}
         {route.top === "indicators" && route.indicatorsTab === "ticker" && (
@@ -283,7 +264,6 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
         )}
         {route.top === "perspectives" && route.perspectivesTab === "social" && <SocialView snapshot={social} data={socialData} onDataChange={setSocialData} focusPostId={route.focusPostId} />}
         {route.top === "perspectives" && route.perspectivesTab === "reports" && <ReportsView bundle={reports} />}
-        {route.top === "perspectives" && route.perspectivesTab === "live" && <LiveDashboardView />}
       </div>
     </div>
   );

@@ -7,10 +7,11 @@ export const LIVE_DASHBOARD_ORIGIN = "https://leung-yat-hei.github.io";
 
 /**
  * Terrence's Indicators Dashboard stays an independent GitHub Pages project.
- * The portal embeds it with an iframe so every redeploy on his side is shown
- * here in real time without merging the two repositories.
+ * The portal embeds it inside Indicators → Indices → HSI with an iframe so
+ * every redeploy on his side is shown here in real time without merging the
+ * two repositories.
  */
-export default function LiveDashboardView() {
+export default function HsiLiveDashboard() {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeHeight, setIframeHeight] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -35,33 +36,28 @@ export default function LiveDashboardView() {
   }, []);
 
   return (
-    <main className="dashboard view-dashboard live-dashboard-view">
-      <div className="live-dashboard-head">
-        <div>
-          <div className="section-kicker">PERSPECTIVES <span>/</span> LIVE DASHBOARD</div>
-          <h1>Live Dashboard</h1>
-          <p className="view-subtitle">Terrence 的 Indicators Dashboard · 通过 iframe 实时嵌入；两个项目保持独立部署，他在 GitHub Pages 更新后这里会自动展示最新版本。</p>
+    <main className="dashboard view-dashboard live-dashboard-view hsi-live-view">
+      <div className="live-dashboard-strip">
+        <div className="live-dashboard-strip-label">
+          <span className="section-kicker">INDICATORS <span>/</span> INDICES <span>/</span> HSI</span>
+          <span>实时嵌入 · <strong>Terrence 的 Indicators Dashboard</strong>（GitHub Pages 独立部署，更新后自动同步）</span>
         </div>
         <div className="live-dashboard-actions">
-          <span className="source-badge source-agent"><i aria-hidden="true" />外部实时页面 · iframe</span>
           <button type="button" className="btn btn-secondary btn-small" onClick={() => setReloadKey((value) => value + 1)}>刷新嵌入页面</button>
           <a className="btn btn-secondary btn-small" href={LIVE_DASHBOARD_URL} target="_blank" rel="noreferrer">新标签打开 ↗</a>
         </div>
       </div>
-      <div className="live-dashboard-frame-wrap">
+      <div className="live-dashboard-frame-wrap hsi-live-frame">
         <iframe
           key={reloadKey}
           ref={iframeRef}
           src={LIVE_DASHBOARD_URL}
-          title="Indicators Dashboard — Terrence"
+          title="HSI — Terrence 的 Indicators Dashboard"
           allow="fullscreen"
           loading="eager"
           style={{ width: "100%", height: iframeHeight ? `${iframeHeight}px` : "100vh", border: "none", display: "block" }}
         />
       </div>
-      <p className="live-dashboard-note">
-        iframe 直接加载 <code>{LIVE_DASHBOARD_URL}</code>，不缓存、不复制 Terrence 的代码。若其页面后续通过 postMessage 上报高度，这里会自动调整 iframe 高度；否则使用 100vh 并在 iframe 内滚动。
-      </p>
     </main>
   );
 }
