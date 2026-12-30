@@ -12,11 +12,12 @@ import SocialView, { type SocialDataState } from "./social/social-view";
 import type { SocialSnapshot } from "./social/social-types";
 import ReportsView from "./reports/reports-view";
 import type { DemoReportBundle } from "./reports/reports-types";
+import LiveDashboardView from "./live-dashboard-view";
 
 type TopSection = "indicators" | "perspectives";
 type IndicatorsTab = "indices" | "ticker";
 type IndexId = "hsi" | "spx";
-type PerspectivesTab = "social" | "reports";
+type PerspectivesTab = "social" | "reports" | "live";
 
 type PanelRoute = {
   top: TopSection;
@@ -59,9 +60,16 @@ function parseHash(hash: string): PanelRoute {
   if (parts[0] === "reports" || parts[0] === "report-view" || parts[0] === "report") {
     return { ...route, top: "perspectives", perspectivesTab: "reports" };
   }
+  if (parts[0] === "live" || parts[0] === "live-dashboard" || parts[0] === "terrence") {
+    return { ...route, top: "perspectives", perspectivesTab: "live" };
+  }
   if (parts[0] === "perspectives" || parts[0] === "view") {
     route.top = "perspectives";
-    route.perspectivesTab = parts[1] === "reports" || parts[1] === "report-view" ? "reports" : "social";
+    route.perspectivesTab = parts[1] === "reports" || parts[1] === "report-view"
+      ? "reports"
+      : parts[1] === "live" || parts[1] === "live-dashboard"
+        ? "live"
+        : "social";
     return route;
   }
   if (parts[0] === "indicators" || parts[0] === "indicator") {
@@ -243,9 +251,22 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
               >
                 Report View <small>机构研报</small>
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={route.perspectivesTab === "live"}
+                className={`subnav-tab${route.perspectivesTab === "live" ? " active" : ""}`}
+                onClick={() => updateRoute({ perspectivesTab: "live" })}
+              >
+                Live Dashboard <small>Terrence · 实时外部仪表盘</small>
+              </button>
             </div>
             <div className="subnav-context">
-              {route.perspectivesTab === "social" ? "X 公开观点流 · 4 个跟踪账号 · Filter 占位 pass-through" : "机构研报库 · API / 上传 · 机构识别小智能体"}
+              {route.perspectivesTab === "social"
+                ? "X 公开观点流 · 5 个跟踪账号 · Tag / 账号 Filter"
+                : route.perspectivesTab === "reports"
+                  ? "机构研报库 · API / 智能体来源 · 机构识别小智能体"
+                  : "Terrence 的 Indicators Dashboard · iframe 实时嵌入 · 独立部署自动同步"}
             </div>
           </div>
         )}
@@ -262,6 +283,7 @@ export default function PanelShell({ hsi, spx, ticker, social, reports }: PanelS
         )}
         {route.top === "perspectives" && route.perspectivesTab === "social" && <SocialView snapshot={social} data={socialData} onDataChange={setSocialData} focusPostId={route.focusPostId} />}
         {route.top === "perspectives" && route.perspectivesTab === "reports" && <ReportsView bundle={reports} />}
+        {route.top === "perspectives" && route.perspectivesTab === "live" && <LiveDashboardView />}
       </div>
     </div>
   );
