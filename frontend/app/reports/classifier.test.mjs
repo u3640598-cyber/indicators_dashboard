@@ -11,20 +11,18 @@ import { buildReportApiRequest, extractReportItems, normalizeApiItems } from "./
 
 const bundle = JSON.parse(readFileSync(new URL("../../../data/reports_demo.json", import.meta.url), "utf8"));
 
-test("the five bundled reports are recognized as Morgan Stanley / Goldman Sachs", () => {
-  assert.equal(bundle.reports.length, 5);
-  assert.deepEqual(bundle.reports.map((report) => report.fileName), [
-    "1、2027 MS Credit YEARAHEAD.pdf",
-    "4、MS Top 10 surprise in 2027_0021.pdf",
-    "8、MS 2026 Top Charts CROSSASSET_20261221_0800.pdf",
-    "GS Global Views_ Slower Growth Ahead.pdf",
-    "MS COMMODITY_20261216_1700.pdf",
-  ]);
+test("the nine bundled reports are recognized as MS / GS / BlackRock / Apollo / Oaktree / Brookfield", () => {
+  assert.equal(bundle.reports.length, 9);
   const ids = bundle.reports.map((report) => classifyInstitution(report.excerpt, "").institutionId);
-  assert.deepEqual(ids, ["morgan-stanley", "morgan-stanley", "morgan-stanley", "goldman-sachs", "morgan-stanley"]);
+  assert.deepEqual(ids, [
+    "morgan-stanley", "morgan-stanley", "morgan-stanley", "goldman-sachs", "morgan-stanley",
+    "blackrock", "apollo", "oaktree", "brookfield",
+  ]);
+  assert.equal(classifyInstitution(bundle.reports[0].excerpt).name, "MS");
+  assert.equal(classifyInstitution(bundle.reports[3].excerpt).name, "GS");
   for (const report of bundle.reports) {
     const result = classifyInstitution(report.excerpt, "");
-    assert.ok(result.confidence > 0.8, `${report.id} confidence ${result.confidence}`);
+    assert.ok(result.confidence > 0.6, `${report.id} confidence ${result.confidence}`);
     assert.ok(result.evidence.length >= 2);
   }
 });

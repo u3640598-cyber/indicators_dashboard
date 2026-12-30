@@ -11,19 +11,19 @@ import {
 
 const snapshot = JSON.parse(readFileSync(new URL("../../../data/social_demo.json", import.meta.url), "utf8"));
 
-test("bundled social snapshot covers the four requested accounts", () => {
-  assert.equal(snapshot.accounts.length, 4);
-  assert.deepEqual(snapshot.accounts.map((account) => account.handle), ["BillAckman", "HAOHONG_CFA", "realDonaldTrump", "elonmusk"]);
-  assert.equal(snapshot.posts.length, 87);
+test("bundled social snapshot covers the five tracked people accounts", () => {
+  assert.equal(snapshot.accounts.length, 5);
+  assert.deepEqual(snapshot.accounts.map((account) => account.handle), ["BillAckman", "HAOHONG_CFA", "realDonaldTrump", "elonmusk", "hmarksofficial"]);
+  assert.equal(snapshot.posts.length, 103);
   for (const account of snapshot.accounts) {
-    assert.ok(snapshot.posts.filter((post) => post.accountId === account.id).length >= 20);
+    assert.ok(snapshot.posts.filter((post) => post.accountId === account.id).length >= 16);
     assert.ok(snapshot.posts.filter((post) => post.accountId === account.id).every((post) => post.text.length > 0 && post.url.startsWith("https://x.com/")));
   }
   assert.deepEqual(
     Object.fromEntries(snapshot.accounts.map((account) => [account.id, snapshot.posts.filter((post) => post.accountId === account.id).length])),
-    { billackman: 23, honghao: 24, trump: 20, elonmusk: 20 },
+    { billackman: 23, honghao: 24, trump: 20, elonmusk: 20, howardmarks: 16 },
   );
-  assert.equal(snapshot.posts.filter((post) => post.source === "archive-snapshot").length, 7);
+  assert.equal(snapshot.posts.filter((post) => post.source === "archive-snapshot").length, 23);
   assert.ok(snapshot.posts.some((post) => post.accountId === "honghao" && /[\u4e00-\u9fff]/.test(post.text)));
 });
 

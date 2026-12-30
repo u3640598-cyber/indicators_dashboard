@@ -211,3 +211,86 @@ export function buildReportFallbackInsights(text: string): ReportInsights {
     source: "auto",
   };
 }
+
+export type ReportSide = "Buyside" | "Sellside";
+
+export type ReportSideInfo = {
+  side: ReportSide;
+  department: string;
+  source: "curated" | "auto";
+};
+
+const SELLSIDE_RULES: { pattern: RegExp; weight: number }[] = [
+  { pattern: /global investment research|investment research division|equity research|fixed income research|portfolio strategy research|global research|research division/gi, weight: 5 },
+  { pattern: /global macro strategist|cross-asset strategy|cross-asset dispatches|commodities (?:strategy|strategist)|global foundation|portfolio strategy/gi, weight: 4 },
+  { pattern: /sell[- ]?side|investment bank|brokerage|securities research|分析师评级|目标价|券商研报|卖方研究/gi, weight: 3 },
+  { pattern: /morgan stanley research|goldman sachs & co\. llc|bofa securities|j\.p\. morgan research|citi research|ubs global research|hsbc global research/gi, weight: 2 },
+];
+
+const BUYSIDE_RULES: { pattern: RegExp; weight: number }[] = [
+  { pattern: /blackrock investment institute|bii global weekly commentary|investment institute/gi, weight: 6 },
+  { pattern: /asset management|investment management|alternative asset manager|private markets|private credit|private equity/gi, weight: 4 },
+  { pattern: /chief economist|the daily spark|investment outlook|weekly commentary|portfolio manager|wealth management/gi, weight: 4 },
+  { pattern: /oaktree|brookfield asset management|apollo global management|黑石|贝莱德|布鲁克菲尔德|橡树资本/gi, weight: 3 },
+];
+
+const BUYSIDE_INSTITUTIONS = new Set(["blackrock", "apollo", "brookfield", "oaktree", "ramp", "blackstone", "kkr"]);
+const SELLSIDE_INSTITUTIONS = new Set([
+  "goldman-sachs", "morgan-stanley", "bofa", "jpmorgan", "citi", "ubs", "hsbc", "cicc",
+  "citic-securities", "htsc", "gf-securities", "cms-china", "industrial-securities", "guotai-junan",
+]);
+
+const DESK_RULES: { pattern: RegExp; side: ReportSide; department: string }[] = [
+  { pattern: /cross-asset flows and allocations|global fixed income supply outlook|fixed income supply outlook/gi, side: "Sellside", department: "Research · Cross-Asset Flows & Fixed Income Strategy" },
+  { pattern: /global macro strategist|top 10 surprises/gi, side: "Sellside", department: "Research · Global Macro Strategy" },
+  { pattern: /cross-asset dispatches|year-end wrap-up: top of the charts/gi, side: "Sellside", department: "Research · Cross-Asset Strategy" },
+  { pattern: /commodity matters|commodities strategist/gi, side: "Sellside", department: "Research · Commodities Strategy" },
+  { pattern: /global views[:\s]|economics research|global investment research/gi, side: "Sellside", department: "Global Investment Research · Economics Research" },
+  { pattern: /blackrock investment institute|bii global weekly commentary/gi, side: "Buyside", department: "BlackRock Investment Institute · Weekly Commentary" },
+  { pattern: /the daily spark|apollo chief economist/gi, side: "Buyside", department: "Apollo Global Management · Chief Economist / The Daily Spark" },
+  { pattern: /oaktree|howard marks/gi, side: "Buyside", department: "Oaktree Capital Management · Co-Chairman Howard Marks" },
+  { pattern: /brookfield.*(?:investment outlook|outlook)|2027 investment outlook/gi, side: "Buyside", department: "Brookfield Asset Management · Investment Strategy" },
+];
+
+function scoreRules(text: string, rules: { pattern: RegExp; weight: number }[]): number {
+  let score = 0;
+  for (const rule of rules) {
+    const regex = new RegExp(rule.pattern.source, rule.pattern.flags.includes("g") ? rule.pattern.flags : `${rule.pattern.flags}g`);
+    const count = Array.from(text.matchAll(regex)).length;
+    if (count > 0) score += rule.weight * (1 + 0.35 * Math.log2(count));
+  }
+  return score;
+}
+
+/**
+ * Decide Buyside / Sellside from the report's department / desk imprint
+ * (e.g. Global Investment Research → Sellside; BlackRock Investment Institute
+ * or Apollo Chief Economist → Buyside), not just the brand name.
+ */
+export function classifyReportSide(
+  text: string,
+  fileName = "",
+  institutionId = "",
+  reportType = "",
+): ReportSideInfo {
+  const sample = `${text}\n${fileName}`;
+  const departmentMatch = DESK_RULES.find((rule) => {
+    const regex = new RegExp(rule.pattern.source, rule.pattern.flags.includes("g") ? rule.pattern.flags : `${rule.pattern.flags}g`);
+    return regex.test(sample);
+  });
+  let sellScore = scoreRules(sample, SELLSIDE_RULES);
+  let buyScore = scoreRules(sample, BUYSIDE_RULES);
+  if (SELLSIDE_INSTITUTIONS.has(institutionId)) sellScore += 1;
+  if (BUYSIDE_INSTITUTIONS.has(institutionId)) buyScore += 1;
+  const side: ReportSide = buyScore > sellScore
+    ? "Buyside"
+    : sellScore > buyScore
+      ? "Sellside"
+      : departmentMatch?.side ?? "Sellside";
+  const fallbackDepartment = reportType ? `${reportType} · 未注明部门` : "未注明部门";
+  return {
+    side,
+    department: departmentMatch?.department ?? fallbackDepartment,
+    source: "auto",
+  };
+}

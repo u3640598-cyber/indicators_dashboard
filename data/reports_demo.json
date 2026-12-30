@@ -1,8 +1,8 @@
 {
   "meta": {
     "generatedAt": "2026-12-30",
-    "description": "Bundled demo reports for Report View: five user-provided PDFs (4 Morgan Stanley, 1 Goldman Sachs) are included in frontend/public/reports for direct in-page preview; data/reports_demo.json stores metadata and first-page excerpts for the institution-identification agent.",
-    "count": 5
+    "description": "Bundled demo reports for Report View: 9 reports (5 Sellside from Morgan Stanley / Goldman Sachs, 4 Buyside from BlackRock / Apollo / Oaktree / Brookfield). PDFs for BlackRock and Brookfield plus the original 5 are in frontend/public/reports; Apollo and Oaktree are text-only with external links. Side classification is based on the report department/desk.",
+    "count": 9
   },
   "reports": [
     {
@@ -46,7 +46,9 @@
           "stance": "Neutral",
           "horizon": "Mid term"
         }
-      ]
+      ],
+      "side": "Sellside",
+      "department": "Morgan Stanley Research · Cross-Asset Flows & Fixed Income Strategy"
     },
     {
       "id": "ms-top-10-surprises-2027",
@@ -83,7 +85,9 @@
           "stance": "Neutral",
           "horizon": "Mid term"
         }
-      ]
+      ],
+      "side": "Sellside",
+      "department": "Morgan Stanley Research · Global Macro Strategy"
     },
     {
       "id": "ms-cross-asset-2026-top-charts",
@@ -120,7 +124,9 @@
           "stance": "Neutral",
           "horizon": "Mid term"
         }
-      ]
+      ],
+      "side": "Sellside",
+      "department": "Morgan Stanley Research · Cross-Asset Strategy"
     },
     {
       "id": "gs-global-views-slower-growth",
@@ -162,7 +168,9 @@
           "stance": "Neutral",
           "horizon": "Mid term"
         }
-      ]
+      ],
+      "side": "Sellside",
+      "department": "Goldman Sachs Global Investment Research · Economics Research"
     },
     {
       "id": "ms-commodity-matters-2027",
@@ -198,6 +206,150 @@
           "product": "Aluminium",
           "stance": "Neutral",
           "horizon": "Mid term"
+        }
+      ],
+      "side": "Sellside",
+      "department": "Morgan Stanley Research · Commodities Strategy"
+    },
+    {
+      "id": "blk-weekly-2026-10-12",
+      "fileName": "weekly-investment-commentary-en-us-20261012-upgrading-us-tre.pdf",
+      "title": "Upgrading U.S. Treasuries to lock in income",
+      "publishedDate": "2026-10-12",
+      "pages": 5,
+      "reportType": "Weekly Commentary",
+      "origin": "user-provided-demo-pdf",
+      "excerpt": "CAPITAL AT RISK. INVESTMENTS CAN RISE OR FALL IN VALUE. FOR PUBLIC DISTRIBUTION IN THE U.S., CANADA, LATIN AMERICA,  SELECT COUNTRIES IN EUROPE (SEE THE FULL DISCLAIMER), ISRAEL, SOUTH AFRICA, HONG KONG, SINGAPORE AND AUSTRALIA.  FOR INSTITUTIONAL, PROFESSIONAL, AND QUALIFIED INVESTORS AND CLIENTS IN OTHER PERMITTED COUNTRIES. Weekly commentary October 12, 2026 Upgrading U.S. Treasuries to lock in income • We upgrade U.S. Treasuries, preferring short-term bonds, as higher yields improve potential returns, partly funded by downgrading U.S. equities to neutral. • Global bonds swung sharply last week, with 10- and 30-year U.S. Treasury yields hitting 24-year highs before retreating after strong bond auctions. • U.S. CPI and PPI offer the first look at September inflation this week. We watch for signs that could shift Fed expectations and Treasury yields. Higher yields and potentially excessive Fed tightening expectations create room to unwind our U.S. Treasury underweight – a mainstay for most of the last six years. We upgrade Treasuries, favoring short-term bonds. In turn, we take profits: downgrading U.S. equities to neutral to manage potential volatility around the AI buildout and trimming our Japanese government bond (JGB) underweight. We retain our conviction in AI fundamentals and preference for AI within U.S. equities. Visit BlackRock Investment Institute for insights on the global economy, markets and geopolitics. The 10-year Treasury yield has risen 110 basis points this year to around 5.25%, driven mainly by higher real interest rates rather than inflation expectations or term premium. Two forces are behind the rise in real rates: intensifying competition for capital is pushing up the neutral rate while Middle East tensions and higher oil prices have driven a sharp reversal in Fed rate expectations. Since January, markets have priced in 160 additional basis points of Fed tightening over the next 12 months. We think that is overdone. With term premium averaging around 75 basis points since September, higher yields offer a more attractive entry point. At current yields, our analysis suggests a 75-basis-point cushion against further yield increases over 12 months before total returns turn negative. That supports adding U.S. Treasuries, especially at the short end, where we see the greatest scope for Fed tightening expectations to unwind. Wei Li Global Chief Investment Strategist – BlackRock Anatomy of a 5% yield 10-year U.S. Treasury yield decomposition, 2005–26 Jean Boivin Head – BlackRock Investment Institute The figure shown relates to past performance. Past performance is not a reliable indicator of current or future results. The ACM term premium is a model-based estimate subject to uncertainty.Source: BlackRock Investment Institute, with data from LSEG Datastreamand the Federal Reserve Bank of New York, October 2026. Notes: The decomposition is illustrative rather than estimated in full by a model. Its implied real-rate component is calculated by subtracting inflation compensation and the ACM term premium from the nominal yield. Inflation compensation is based on 10-year breakeven inflation. Rick Rieder Chief Investment Officer of Global Fixed Income – BlackRock -2% 0% 2% 4% 6% 8% 2005 2010 2015 2020 2025 ACM term premium Implied real rate Inflation compensation Nominal yield BII1026-M-6011390-EXP1027-1/5",
+      "publicFile": "reports/blk-weekly-2026-10-12.pdf",
+      "url": null,
+      "side": "Buyside",
+      "department": "BlackRock Investment Institute · Weekly Commentary",
+      "summary": {
+        "coreView": "将美国国债上调至超配并偏好短端，因收益率上升提升潜在回报；以将美国股票下调至中性作为部分资金来源，并缩减日本国债低配。市场对美联储进一步紧缩的定价可能过度：10 年期美债收益率年内已上升 110bp 至约 5.25%，主要由实际利率上行推动；仍看好 AI 基本面与美股中的 AI 主题。",
+        "productViews": [
+          "US Treasuries（短端）：Bull，上调至超配，更高收益率有助于锁定收益。",
+          "US Equities（S&P 500）：Neutral，下调至中性以管理费用 AI 建设期带来的波动。",
+          "Japan Government Bonds (JGB)：Bear，仍处于低配但削减低配幅度。"
+        ],
+        "customIndices": []
+      },
+      "tags": [
+        {
+          "product": "US Treasuries",
+          "stance": "Bull",
+          "horizon": "Mid term"
+        },
+        {
+          "product": "S&P 500",
+          "stance": "Neutral",
+          "horizon": "Mid term"
+        },
+        {
+          "product": "JGBs",
+          "stance": "Bear",
+          "horizon": "Mid term"
+        }
+      ]
+    },
+    {
+      "id": "apollo-daily-spark-2026-10-24",
+      "fileName": "apollo_daily_spark_2026-12-21.txt",
+      "title": "No Signs of AI Payoff Outside the Tech Sector",
+      "publishedDate": "2026-10-24",
+      "pages": null,
+      "reportType": "Macro Commentary",
+      "origin": "mentor-link",
+      "excerpt": "The Daily Spark\nNo Signs of AI Payoff Outside the Tech Sector\nOctober 24, 2026\nApollo Chief Economist · The Daily Spark\nDespite massive investments and widespread hype around artificial intelligence, the technology has delivered zero financial payoff to corporate America outside of tech. Revenue per worker is rising for the Mag 7 but is flat for the S&P 493, see the first chart below. Profit margins are rising for the Mag 7 but are flat for the S&P 493, see the second chart below. And there are still no signs of AI boosting productivity growth, see the third chart below. With no impact on the bottom line, mainstream corporate America is pulling back and starting to view token spending not as a source of growth but as a cost center that weighs on margins. VC-backed companies are spending more and more on tokens, but mainstream corporate America does not need the latest model and is unwilling to pay for it. As long as agentic AI and token spending are confined to a small part of the economy, the macroeconomic effects of AI will be very limited, see the fourth and fifth charts below. The question looking ahead is whether, even as models become commoditized, mainstream corporate America can turn increasingly cheap intelligence into higher revenue growth and higher profit margins. That may be harder than it sounds. AI may be a great calculator, but in business, intelligence is mostly judgment. Judgment depends on context, and the answer varies with which human or which model you ask. Perhaps most importantly, AI does not understand accountability, trust, culture, unwritten rules, ethical trade-offs or fairness, all of which shape reputational risk and ultimately drive revenue growth and profit margins. The bottom line is that the AI story will be decided in the S&P 493, not the Mag 7, and so far, there is no evidence that revenue growth or margins are improving outside the tech sector. 5 pages Note: Inflation adjusted to 2019 Q4. Sources: Bloomberg, Macrobond, Apollo Chief Economist 5 pages Sources: Bloomberg, Macrobond, Apollo Chief Economist 5 pages Note: Total Factor Productivity (TFP) is the utilization-adjusted series from the San Francisco Fed (Fernald, 2014), adjusted for cyclical variation in factor utilization. Sources: Federal Reserve Bank of San Francisco, US Bureau of Labor Statistics, Apollo Chief Economist 5 pages Sources: Ara Kharazian, Chief Economist, Ramp; Apollo Chief Economist 5 pages Sources: Ramp AI Index, Apollo Chief Economist Download high-res charts Are you a financial professional? Tell us your role for a more relevant Apollo.com experience. I'm a Wealth Professional I'm an Institutional Investor I'm neither of these Thanks for letting us know. Your\nAbout the Author\nTorsten Slok, Partner, Chief Economist, Apollo",
+      "publicFile": null,
+      "url": "https://www.apollo.com/wealth/insights-news/insights/daily-spark/no-signs-of-ai-payoff-outside-the-tech-sector",
+      "side": "Buyside",
+      "department": "Apollo Global Management · Chief Economist / The Daily Spark",
+      "summary": {
+        "coreView": "尽管 AI 投资规模巨大且热度很高，但除科技行业外，AI 尚未给美国企业带来财务回报：Mag 7 的收入/员工与利润率在上升，而 S&P 493 基本持平，生产率也未明显提升。主流企业开始把 token 支出视为成本项，只要 agentic AI 与 token 支出仍局限在较小范围，宏观影响将有限。",
+        "productViews": [
+          "AI / 半导体：Bear，科技行业以外 AI 变现证据不足，企业在审视 token 支出成本。",
+          "S&P 500：Neutral，Mag 7 与其余 493 家公司的盈利表现分化，整体宏观影响有限。"
+        ],
+        "customIndices": []
+      },
+      "tags": [
+        {
+          "product": "AI / 半导体",
+          "stance": "Bear",
+          "horizon": "Short term"
+        },
+        {
+          "product": "S&P 500",
+          "stance": "Neutral",
+          "horizon": "Mid term"
+        }
+      ]
+    },
+    {
+      "id": "oaktree-marks-long-term-investing-2026-11-02",
+      "fileName": "oaktree_marks_bloomberg_2026-11-02.txt",
+      "title": "Oaktree's Marks on Long-Term Investing",
+      "publishedDate": "2026-11-02",
+      "pages": null,
+      "reportType": "Video Interview",
+      "origin": "mentor-link",
+      "excerpt": "Oaktree Capital Management co-chairman Howard Marks discusses long-term investing, market cycles, risk control and the importance of discipline in a Bloomberg video interview on November 2, 2026.",
+      "publicFile": null,
+      "url": "https://www.bloomberg.com/news/videos/2026-11-02/oaktree-s-marks-on-long-term-investing-video",
+      "side": "Buyside",
+      "department": "Oaktree Capital Management · Co-Chairman Howard Marks",
+      "summary": {
+        "coreView": "霍华德·马克斯（Howard Marks，Oaktree 联席董事长）在 Bloomberg 视频访谈中谈长期投资：强调周期定位、风险控制、耐心与纪律，避免被短期市场情绪左右。",
+        "productViews": [
+          "Multi-Asset / 跨资产：Neutral（长期视角），关注周期、风险控制与估值纪律，而非单一标的方向；访谈未给出具体仓位建议。"
+        ],
+        "customIndices": []
+      },
+      "tags": [
+        {
+          "product": "Multi-Asset",
+          "stance": "Neutral",
+          "horizon": "Long term"
+        }
+      ]
+    },
+    {
+      "id": "brookfield-2027-investment-outlook",
+      "fileName": "brookfield_2027_investment_outlook.pdf",
+      "title": "2027 Investment Outlook",
+      "publishedDate": "2026",
+      "pages": 36,
+      "reportType": "Investment Outlook",
+      "origin": "mentor-link",
+      "excerpt": "1 B R O O K F I E L D 2 0 2 7 I N V E S T M E N T O U T LO O K S E C T O R N A M E ? 1 B R O O K F I E L D 2 0 2 7 I N V E S T M E N T O U T LO O K S E C T O R N A M E ? BROOKFIELD.COM 2027 Investment Outlook 2 B R O O K F I E L D 2 0 2 7 I N V E S T M E N T O U T LO O K M E S S A G E F R O M T H E C E O Demand for private capital today is greater than ever. AI, electrification and the push for energy and supply-chain security are driving demand for providers of digital infrastructure, power, well located real estate, transport and essential services. But demand is only part of the story. Around the world, across asset classes, we see constrained supply. In energy systems, grid constraints, interconnection queues and the ability to pull new capacity out of the ground now set the pace of data center and industrial development. In real estate, construction has declined in many sectors. Meanwhile banks have pulled back from segments of the credit market, leaving funding gaps in areas such as asset-backed and real asset lending. In private equity, we see that among the industrial companies that form the backbone of the global economy, there are bottlenecks spanning power, labor and equipment. In this environment, the macro backdrop of normalized rates and sticky inflation is creating separation between strong and weak assets, and between investors who can improve their portfolio companies and those who rely on financial engineering. In all our businesses the conclusion is the same: access to capital remains essential but is no longer sufficient to succeed. Today’s environment is placing a premium on disciplined managers with leading scale, operating capabilities and experience through cycles. Companies are looking for partners who can help finance, build and operate key infrastructure. Hyperscalers, corporates and governments are looking for power to be delivered where and when it is needed. Real estate, early in its recovery, requires managers who have experienced and executed successfully through cycles and their multiple phases. And in private equity and credit, successful investors will be those who have the underwriting expertise, operating capability and discipline to find and create value in the best opportunities. In our 2027 outlook, we review these dynamics by asset class, discuss specific opportunities and challenges, and explain why we believe the year ahead will reward investors who pair long-term and prudent capital with the capacity to originate, build, operate and underwrite. Thank you for your support. We look forward to partnering with you in 2027. Connor Teskey CEO, Brookfield Asset Management & CEO, Energy Where demand meets opportunity 3 B R O O K F I E L D 2 0 2 7 I N V E S T M E N T O U T LO O K S E C T O R N A M E ? Contents Infrastructure — Resilient foundations, relentless demand\b 04 Energy — Turning pipeline into power\b 10 Private Equity — Unlocking value in the physical economy\b 17 Real Estate — Opportunity hiding in plain sight\b 22 Credit — Meeting the funding gaps\b 29",
+      "publicFile": "reports/brookfield-2027-outlook.pdf",
+      "url": "https://www.brookfield.com/2027-investment-outlook",
+      "side": "Buyside",
+      "department": "Brookfield Asset Management · Investment Strategy",
+      "summary": {
+        "coreView": "认为 AI、电气化、能源与供应链安全将推动对数字基础设施、电力、优质房地产、交通及必要服务的私人资本需求，而供给受限（电网接入排队、建设不足、银行退出部分信贷）带来机会；在利率正常化与粘性通胀下，具备规模、运营能力与跨周期经验的主动管理人会胜出。",
+        "productViews": [
+          "Private Credit / Asset-backed Lending：Bull，银行退出部分信贷市场留下融资缺口与机会。",
+          "Digital Infrastructure / Power（AI 与数据中心）：Bull，AI 与电气化驱动需求，电网与建设供给受限。",
+          "Real Estate / Private Equity：Bull，地产处于复苏早期，运营能力与供给约束带来机会。"
+        ],
+        "customIndices": []
+      },
+      "tags": [
+        {
+          "product": "Private Credit",
+          "stance": "Bull",
+          "horizon": "Long term"
+        },
+        {
+          "product": "Digital Infrastructure / AI Power",
+          "stance": "Bull",
+          "horizon": "Long term"
+        },
+        {
+          "product": "Real Estate / Private Equity",
+          "stance": "Bull",
+          "horizon": "Long term"
         }
       ]
     }

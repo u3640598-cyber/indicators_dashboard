@@ -65,6 +65,15 @@ ACCOUNTS = [
         "color": "#6333a0",
         "initials": "EM",
     },
+    {
+        "id": "howardmarks",
+        "handle": "hmarksofficial",
+        "name": "Howard Marks",
+        "role": "Oaktree · Co-Chairman & Co-Founder",
+        "focus": "Long-term investing · Risk",
+        "color": "#9b4700",
+        "initials": "HM",
+    },
 ]
 
 

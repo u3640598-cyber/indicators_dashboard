@@ -1,4 +1,4 @@
-import type { ReportInsights, TagRow } from "../insights/tagging.ts";
+import type { ReportInsights, ReportSide, TagRow } from "../insights/tagging.ts";
 
 export type ReportSourceKind = "demo" | "upload" | "api";
 
@@ -14,6 +14,9 @@ export type DemoReport = {
   publicFile?: string | null;
   summary?: ReportInsights["summary"];
   tags?: TagRow[];
+  side?: ReportSide;
+  department?: string;
+  url?: string | null;
 };
 
 export type DemoReportBundle = {
@@ -34,6 +37,8 @@ export type LibraryReport = {
   fileKind: "pdf" | "text" | null;
   summary: ReportInsights["summary"] | null;
   tags: TagRow[] | null;
+  side: ReportSide | null;
+  department: string | null;
   sourceKind: ReportSourceKind;
   sourceLabel: string;
   url: string | null;

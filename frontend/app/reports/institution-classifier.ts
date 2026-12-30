@@ -39,7 +39,7 @@ export type InstitutionIdentification = {
  */
 export const INSTITUTIONS: InstitutionProfile[] = [
   {
-    id: "goldman-sachs", name: "Goldman Sachs", shortName: "GS", category: "Investment Bank · Research", color: "#31566a",
+    id: "goldman-sachs", name: "GS", shortName: "GS", category: "Sellside · Research", color: "#31566a",
     markers: [
       { pattern: "goldman sachs", weight: 12 }, { pattern: "goldman sachs & co. llc", weight: 8 },
       { pattern: "goldman sachs global investment research", weight: 8 }, { pattern: "gs.com", weight: 8 },
@@ -47,7 +47,7 @@ export const INSTITUTIONS: InstitutionProfile[] = [
     ],
   },
   {
-    id: "bofa", name: "BofA Securities", shortName: "BofA", category: "Investment Bank · Research", color: "#0a479f",
+    id: "bofa", name: "BofA", shortName: "BofA", category: "Sellside · Research", color: "#0a479f",
     markers: [
       { pattern: "bofa securities", weight: 12 }, { pattern: "bofa global research", weight: 9 },
       { pattern: "bank of america", weight: 7 }, { pattern: "bofa us economics", weight: 6 },
@@ -56,7 +56,7 @@ export const INSTITUTIONS: InstitutionProfile[] = [
     ],
   },
   {
-    id: "brookfield", name: "Brookfield", shortName: "Brookfield", category: "Alternative Asset Manager", color: "#006b73",
+    id: "brookfield", name: "Brookfield", shortName: "Brookfield", category: "Buyside · Alternative Asset Manager", color: "#006b73",
     markers: [
       { pattern: "brookfield", weight: 12 }, { pattern: "brookfield asset management", weight: 10 },
       { pattern: "brookfield corporation", weight: 8 }, { pattern: "brookfield.com", weight: 8 },
@@ -64,14 +64,14 @@ export const INSTITUTIONS: InstitutionProfile[] = [
     ],
   },
   {
-    id: "blackrock", name: "BlackRock", shortName: "BlackRock", category: "Asset Manager · Research", color: "#164f78",
+    id: "blackrock", name: "BlackRock", shortName: "BlackRock", category: "Buyside · Asset Manager", color: "#164f78",
     markers: [
       { pattern: "blackrock", weight: 12 }, { pattern: "blackrock investment institute", weight: 10 },
       { pattern: "blackrock weekly", weight: 6 }, { pattern: "贝莱德", weight: 10 },
     ],
   },
   {
-    id: "apollo", name: "Apollo", shortName: "Apollo", category: "Alternative Asset Manager · Macro", color: "#704610",
+    id: "apollo", name: "Apollo", shortName: "Apollo", category: "Buyside · Alternative Asset Manager", color: "#704610",
     markers: [
       { pattern: "apollo global management", weight: 12 }, { pattern: "apollo academy", weight: 8 },
       { pattern: "apollo chief economist", weight: 10 }, { pattern: "the daily spark", weight: 8 },
@@ -87,7 +87,7 @@ export const INSTITUTIONS: InstitutionProfile[] = [
     ],
   },
   {
-    id: "morgan-stanley", name: "Morgan Stanley", shortName: "Morgan Stanley", category: "Investment Bank · Research", color: "#0a479f",
+    id: "morgan-stanley", name: "MS", shortName: "MS", category: "Sellside · Research", color: "#0a479f",
     markers: [
       { pattern: "morgan stanley", weight: 12 }, { pattern: "morganstanley.com", weight: 8 },
       { pattern: "morgan stanley research", weight: 8 }, { pattern: "摩根士丹利", weight: 10 }, { pattern: "摩根史丹利", weight: 10 },
@@ -176,6 +176,14 @@ export const INSTITUTIONS: InstitutionProfile[] = [
     id: "kkr", name: "KKR", shortName: "KKR", category: "Alternative Asset Manager", color: "#31566a",
     markers: [
       { pattern: "kkr", weight: 8 }, { pattern: "kohlberg kravis", weight: 10 },
+    ],
+  },
+  {
+    id: "oaktree", name: "Oaktree", shortName: "Oaktree", category: "Buyside · Alternative Asset Manager", color: "#704610",
+    markers: [
+      { pattern: "oaktree capital management", weight: 12 }, { pattern: "oaktree", weight: 10 },
+      { pattern: "oaktreecapital.com", weight: 8 }, { pattern: "howard marks", weight: 6 },
+      { pattern: "霍华德·马克斯", weight: 8 },
     ],
   },
   {

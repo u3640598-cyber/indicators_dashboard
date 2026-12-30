@@ -9,6 +9,8 @@
 import { passThroughFilter } from "./pass-through.mjs";
 
 export { passThrough, passThroughFilter } from "./pass-through.mjs";
+export { createAccountFilter } from "./account-filter.mjs";
+export { createTagFilter } from "./tag-filter.mjs";
 
 /** Registered filters, applied in order. */
 export const defaultFilters = [passThroughFilter];

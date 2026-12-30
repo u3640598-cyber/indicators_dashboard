@@ -4,6 +4,27 @@ import { useEffect, useMemo, useState } from "react";
 import { buildInstrumentAlerts, type AlertInstrumentId, type InstrumentAlert } from "./alert-matching";
 import type { SocialAccount, SocialPost } from "../social/social-types";
 
+const CLEARED_STORAGE_KEY = "panel.alert-cleared.v1";
+
+function readClearedAt(instrumentId: AlertInstrumentId): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const raw = window.localStorage.getItem(CLEARED_STORAGE_KEY);
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return typeof parsed[instrumentId] === "string" ? parsed[instrumentId] : "";
+  } catch {
+    return "";
+  }
+}
+
+function filterUnread<T extends { post: { createdAt: string } }>(items: T[], clearedAt: string): T[] {
+  if (!clearedAt) return items;
+  const clearedTime = Date.parse(clearedAt);
+  if (!Number.isFinite(clearedTime)) return items;
+  return items.filter((item) => Date.parse(item.post.createdAt) > clearedTime);
+}
+
 function formatWidgetTime(iso: string): string {
   const time = Date.parse(iso);
   if (!Number.isFinite(time)) return "";
@@ -46,13 +67,34 @@ export default function AlertWidget({
   const [expanded, setExpanded] = useState(false);
   const [showFloating, setShowFloating] = useState(false);
   const [floatingOpen, setFloatingOpen] = useState(false);
-  const alerts = useMemo(() => buildInstrumentAlerts(posts, accounts, instrumentId), [posts, accounts, instrumentId]);
+  const [clearedAt, setClearedAt] = useState("");
+  const allAlerts = useMemo(() => buildInstrumentAlerts(posts, accounts, instrumentId), [posts, accounts, instrumentId]);
+  const alerts = useMemo(() => filterUnread(allAlerts, clearedAt), [allAlerts, clearedAt]);
   const pinned = focusPostId ? alerts.find((alert) => alert.post.id === focusPostId) : undefined;
   const base = expanded ? alerts : alerts.slice(0, 2);
   const visible = pinned && !base.some((alert) => alert.post.id === pinned.post.id)
     ? [pinned, ...base].slice(0, expanded ? alerts.length : 2)
     : base;
   const badgeText = alerts.length > 10 ? "10+" : String(alerts.length);
+
+  useEffect(() => {
+    setClearedAt(readClearedAt(instrumentId));
+  }, [instrumentId]);
+
+  function clearAlerts() {
+    const now = new Date().toISOString();
+    setClearedAt(now);
+    setExpanded(false);
+    setFloatingOpen(false);
+    try {
+      const raw = window.localStorage.getItem(CLEARED_STORAGE_KEY);
+      const map = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+      map[instrumentId] = now;
+      window.localStorage.setItem(CLEARED_STORAGE_KEY, JSON.stringify(map));
+    } catch {
+      // Storage may be unavailable; clearing still applies for the current page session.
+    }
+  }
 
   useEffect(() => {
     const onScroll = () => {
@@ -117,10 +159,17 @@ export default function AlertWidget({
             <span className="alert-widget-instrument">{instrumentName}</span>
             <span className="alert-widget-count">{alerts.length}</span>
           </div>
-          <a className="alert-widget-all" href="#perspectives/social">Perspectives →</a>
+          <div className="alert-widget-actions">
+            {alerts.length > 0 && (
+              <button type="button" className="alert-clear-button" onClick={clearAlerts} title="清除当前通知，之后的新帖会重新显示">清除提醒</button>
+            )}
+            <a className="alert-widget-all" href="#perspectives/social">Perspectives →</a>
+          </div>
         </div>
         {alerts.length === 0 ? (
-          <p className="alert-widget-empty">暂无与 {instrumentName} 相关的帖子</p>
+          <p className="alert-widget-empty">
+            {allAlerts.length > 0 && clearedAt ? "提醒已清除 · 新帖到达后会重新显示" : `暂无与 ${instrumentName} 相关的帖子`}
+          </p>
         ) : (
           <ul className="alert-widget-list">
             {visible.map((alert) => renderAlertItem(alert, "alert-widget-item"))}
@@ -156,12 +205,17 @@ export default function AlertWidget({
                   <span className="alert-widget-count">{alerts.length}</span>
                 </div>
                 <div className="alert-popover-actions">
+                  {alerts.length > 0 && (
+                    <button type="button" className="alert-clear-button" onClick={clearAlerts}>清除提醒</button>
+                  )}
                   <a className="alert-widget-all" href="#perspectives/social">Perspectives →</a>
                   <button type="button" className="icon-button alert-popover-close" aria-label="关闭 Alert 弹窗" onClick={() => setFloatingOpen(false)}>×</button>
                 </div>
               </div>
               {alerts.length === 0 ? (
-                <p className="alert-widget-empty">暂无与 {instrumentName} 相关的帖子。新帖到达后这里会自动更新。</p>
+                <p className="alert-widget-empty">
+                  {allAlerts.length > 0 && clearedAt ? "提醒已清除 · 新帖到达后会重新显示" : `暂无与 ${instrumentName} 相关的帖子。新帖到达后这里会自动更新。`}
+                </p>
               ) : (
                 <ul className="alert-widget-list alert-popover-list">
                   {alerts.map((alert) => renderAlertItem(alert, "alert-bell-item"))}

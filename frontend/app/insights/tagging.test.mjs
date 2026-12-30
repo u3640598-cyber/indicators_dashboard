@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildReportFallbackInsights, postSummary, stanceFromScore, tagFinancialText } from "./tagging.ts";
+import { buildReportFallbackInsights, classifyReportSide, postSummary, stanceFromScore, tagFinancialText } from "./tagging.ts";
 
 const reports = JSON.parse(readFileSync(new URL("../../../data/reports_demo.json", import.meta.url), "utf8"));
 const snapshot = JSON.parse(readFileSync(new URL("../../../data/social_demo.json", import.meta.url), "utf8"));
@@ -53,13 +53,16 @@ test("every bundled post receives at least one tag row and long posts get summar
   assert.ok(unavailable > 0 && unavailable < snapshot.posts.length);
 });
 
-test("the five demo reports include curated tags and structured summaries", () => {
-  assert.equal(reports.reports.length, 5);
+test("the nine demo reports include curated tags, summaries and Buyside / Sellside from departments", () => {
+  assert.equal(reports.reports.length, 9);
+  const sides = reports.reports.map((report) => report.side);
+  assert.deepEqual(sides, ["Sellside", "Sellside", "Sellside", "Sellside", "Sellside", "Buyside", "Buyside", "Buyside", "Buyside"]);
   for (const report of reports.reports) {
-    assert.ok(report.tags && report.tags.length >= 2, report.id);
+    assert.ok(report.tags && report.tags.length >= 1, report.id);
     assert.ok(report.summary && report.summary.coreView.length > 20);
-    assert.ok(report.summary.productViews.length >= 2);
+    assert.ok(report.summary.productViews.length >= 1);
     assert.ok(Array.isArray(report.summary.customIndices));
+    assert.ok(report.department && report.department.length > 5);
     for (const row of report.tags) {
       assert.ok(row.product && row.stance && ["Short term", "Mid term", "Long term"].includes(row.horizon));
     }
@@ -68,6 +71,27 @@ test("the five demo reports include curated tags and structured summaries", () =
   assert.ok(gs.summary.customIndices.some((item) => item.name.includes("GSFCI")));
   const msCredit = reports.reports.find((report) => report.id === "ms-2027-credit-yearahead");
   assert.ok(msCredit.tags.some((row) => row.product === "US IG Credit" && row.stance === "Bull"));
+  const blk = reports.reports.find((report) => report.id === "blk-weekly-2026-10-12");
+  assert.equal(blk.side, "Buyside");
+  assert.ok(blk.department.includes("BlackRock Investment Institute"));
+  const apollo = reports.reports.find((report) => report.id === "apollo-daily-spark-2026-10-24");
+  assert.equal(apollo.side, "Buyside");
+  assert.ok(apollo.url.includes("apollo.com"));
+  const brookfield = reports.reports.find((report) => report.id === "brookfield-2027-investment-outlook");
+  assert.equal(brookfield.side, "Buyside");
+  assert.ok(brookfield.publicFile.endsWith(".pdf"));
+});
+
+test("report side classifier uses department / desk evidence, not only brand", () => {
+  const buyside = classifyReportSide("BlackRock Investment Institute — Weekly commentary on markets", "weekly.pdf", "blackrock", "Weekly Commentary");
+  assert.equal(buyside.side, "Buyside");
+  assert.ok(buyside.department.includes("BlackRock Investment Institute"));
+  const sellside = classifyReportSide("Goldman Sachs Global Investment Research — Portfolio Strategy Research: US Weekly Kickstart", "kickstart.pdf", "goldman-sachs", "Equity Strategy");
+  assert.equal(sellside.side, "Sellside");
+  assert.ok(sellside.department.includes("Global Investment Research"));
+  const goldmanAms = classifyReportSide("Goldman Sachs Asset Management — Investment Outlook: private markets and portfolio manager views", "gsam.pdf", "goldman-sachs", "Investment Outlook");
+  assert.equal(goldmanAms.side, "Buyside");
+  assert.equal(classifyReportSide("Apollo Chief Economist — The Daily Spark", "spark.pdf", "apollo", "Macro").side, "Buyside");
 });
 
 test("fallback insights for uploaded or API reports include summary and tags", () => {

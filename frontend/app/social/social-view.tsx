@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { applyFilterPipeline, defaultFilters } from "../../filter/index.mjs";
+import { applyFilterPipeline, createAccountFilter, createTagFilter } from "../../filter/index.mjs";
 import { fetchLiveSocial, friendlyFetchError } from "./social-fetcher";
 import { matchInstrumentPost } from "../alerts/alert-matching";
 import TagRows from "../insights/tag-rows";
@@ -26,6 +26,8 @@ const INDICATOR_LINKS = [
   { id: "spx" as const, label: "SPX", href: "#indicators/indices/spx" },
   { id: "ticker-0700hk" as const, label: "0700.HK", href: "#indicators/ticker" },
 ];
+const STANCE_OPTIONS = ["Strong Bear", "Bear", "Neutral", "Bull", "Strong Bull"] as const;
+const HORIZON_OPTIONS = ["Short term", "Mid term", "Long term"] as const;
 
 function readStoredSettings(): SocialSettings {
   if (typeof window === "undefined") return DEFAULT_SOCIAL_SETTINGS;
@@ -99,6 +101,9 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
   const [form, setForm] = useState<SocialSettings>(DEFAULT_SOCIAL_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedAccount, setSelectedAccount] = useState<string>("all");
+  const [productFilter, setProductFilter] = useState<string>("all");
+  const [stanceFilter, setStanceFilter] = useState<string>("all");
+  const [horizonFilter, setHorizonFilter] = useState<string>("all");
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [status, setStatus] = useState<Status>({
     kind: "idle",
@@ -139,24 +144,37 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
   }, []);
 
   const pipelinePosts = useMemo(() => applyFilterPipeline(posts), [posts]);
-  const filteredPosts = useMemo(
-    () => (selectedAccount === "all" ? pipelinePosts : pipelinePosts.filter((post) => post.accountId === selectedAccount)),
-    [pipelinePosts, selectedAccount],
-  );
-  const visiblePosts = filteredPosts.slice(0, visibleCount);
-  const selectedPost = selectedPostId ? posts.find((post) => post.id === selectedPostId) ?? null : null;
   const insightsByPost = useMemo(
     () => new Map(posts.map((post) => [post.id, { tags: tagFinancialText(post.text, 5).rows, summary: postSummary(post.text) }])),
     [posts],
   );
+  const productOptions = useMemo(
+    () => Array.from(new Set(Array.from(insightsByPost.values()).flatMap((insight) => insight.tags.map((tag) => tag.product)))).sort((a, b) => a.localeCompare(b, "zh-CN")),
+    [insightsByPost],
+  );
+  const filteredPosts = useMemo(() => applyFilterPipeline(pipelinePosts, [
+    createAccountFilter({ accountId: selectedAccount, getAccountId: (post: SocialPost) => post.accountId }),
+    createTagFilter({
+      product: productFilter,
+      stance: stanceFilter,
+      horizon: horizonFilter,
+      getTags: (post: SocialPost) => insightsByPost.get(post.id)?.tags ?? [],
+    }),
+  ]), [pipelinePosts, selectedAccount, productFilter, stanceFilter, horizonFilter, insightsByPost]);
+  const visiblePosts = filteredPosts.slice(0, visibleCount);
+  const selectedPost = selectedPostId ? posts.find((post) => post.id === selectedPostId) ?? null : null;
+  const hasActiveFilters = selectedAccount !== "all" || productFilter !== "all" || stanceFilter !== "all" || horizonFilter !== "all";
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [selectedAccount, posts]);
+  }, [selectedAccount, productFilter, stanceFilter, horizonFilter, posts]);
 
   useEffect(() => {
     if (!focusPostId) return;
     setSelectedAccount("all");
+    setProductFilter("all");
+    setStanceFilter("all");
+    setHorizonFilter("all");
     setHighlightPostId(focusPostId);
     const index = pipelinePosts.findIndex((post) => post.id === focusPostId);
     if (index >= 0) setVisibleCount((count) => Math.max(count, index + 1));
@@ -411,13 +429,43 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
         })}
       </section>
 
-      <div className="feed-toolbar">
-        <div className="filter-chip" title={defaultFilters.map((filter) => filter.description).join(" | ")}>
+      <div className="social-filter-bar" role="group" aria-label="按标签与账号筛选帖子">
+        <div className="social-filter-heading">
           <span className="filter-chip-label">Filter</span>
-          <span>{defaultFilters.map((filter) => filter.label).join(" → ")}</span>
-          <span className="filter-chip-note">占位 · 后续在此接入过滤器</span>
+          <span className="social-filter-hint">按 Tag 与账号筛选每个 Post</span>
         </div>
-        <span className="feed-count">显示 <strong>{visiblePosts.length}</strong> / {filteredPosts.length} 条{selectedAccount !== "all" ? `（已选 ${accountById(selectedAccount)?.name ?? ""}）` : ""}</span>
+        <label className="social-filter-field">
+          <span>产品 / 指数</span>
+          <select aria-label="按产品 / 指数筛选" value={productFilter} onChange={(event) => setProductFilter(event.target.value)}>
+            <option value="all">全部产品 / 指数</option>
+            {productOptions.map((product) => <option key={product} value={product}>{product}</option>)}
+          </select>
+        </label>
+        <label className="social-filter-field">
+          <span>立场</span>
+          <select aria-label="按立场筛选" value={stanceFilter} onChange={(event) => setStanceFilter(event.target.value)}>
+            <option value="all">全部立场</option>
+            {STANCE_OPTIONS.map((stance) => <option key={stance} value={stance}>{stance}</option>)}
+          </select>
+        </label>
+        <label className="social-filter-field">
+          <span>期限</span>
+          <select aria-label="按期限筛选" value={horizonFilter} onChange={(event) => setHorizonFilter(event.target.value)}>
+            <option value="all">全部期限</option>
+            {HORIZON_OPTIONS.map((horizon) => <option key={horizon} value={horizon}>{horizon}</option>)}
+          </select>
+        </label>
+        <label className="social-filter-field">
+          <span>账号</span>
+          <select aria-label="按账号筛选" value={selectedAccount} onChange={(event) => setSelectedAccount(event.target.value)}>
+            <option value="all">全部账号</option>
+            {accounts.map((account) => <option key={account.id} value={account.id}>{account.name} (@{account.handle})</option>)}
+          </select>
+        </label>
+        <button type="button" className="btn btn-ghost btn-small social-filter-clear" disabled={!hasActiveFilters} onClick={() => { setSelectedAccount("all"); setProductFilter("all"); setStanceFilter("all"); setHorizonFilter("all"); }}>
+          清除 Filter
+        </button>
+        <span className="feed-count">显示 <strong>{visiblePosts.length}</strong> / {filteredPosts.length} 条（共 {pipelinePosts.length} 条）{selectedAccount !== "all" ? ` · ${accountById(selectedAccount)?.name ?? ""}` : ""}</span>
       </div>
 
       {visiblePosts.length === 0 ? (
@@ -480,7 +528,7 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
             ? `Demo 快照来源：${snapshot.meta.provider} · 抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)} · 仅展示公开原帖文本与基础互动计数`
             : `实时数据来源：${dataSource.label} · 抓取于 ${formatSocialTime(dataSource.fetchedAt)} · 仅展示公开原帖文本与基础互动计数`}
         </span>
-        <span>Filter 当前为 pass-through；API 密钥只保存在本机浏览器。内容仅供研究参考。</span>
+        <span>Filter 支持按产品 / 立场 / 期限 Tag 与账号筛选；API 密钥只保存在本机浏览器。内容仅供研究参考。</span>
       </footer>
 
       {settingsOpen && (

@@ -9,7 +9,7 @@ import {
 import { parseReportFile } from "./report-file-parser";
 import PdfCanvasViewer from "./pdf-canvas-viewer";
 import TagRows from "../insights/tag-rows";
-import { buildReportFallbackInsights, type ReportInsights } from "../insights/tagging";
+import { buildReportFallbackInsights, classifyReportSide, type ReportInsights, type ReportSide } from "../insights/tagging";
 import {
   DEFAULT_REPORT_ENDPOINTS,
   DEFAULT_REPORT_API_SETTINGS,
@@ -63,6 +63,8 @@ function createLibraryReport(
     fileKind: file?.kind ?? null,
     summary: null,
     tags: null,
+    side: null,
+    department: null,
     sourceKind,
     sourceLabel,
     url: raw.url ?? null,
@@ -130,9 +132,11 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       fileKind: report.publicFile ? "pdf" : "text",
       summary: report.summary ?? null,
       tags: report.tags ?? null,
+      side: report.side ?? null,
+      department: report.department ?? null,
       sourceKind: "demo",
       sourceLabel: "Demo 内置 PDF · 可直接预览",
-      url: null,
+      url: report.url ?? null,
       providedInstitution: null,
       addedAt: bundle.meta.generatedAt,
     })), [bundle]);
@@ -140,6 +144,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
   const [reports, setReports] = useState<LibraryReport[]>(initialReports);
   const [query, setQuery] = useState("");
   const [institutionFilter, setInstitutionFilter] = useState("all");
+  const [sideFilter, setSideFilter] = useState<"all" | ReportSide>("all");
   const [addMode, setAddMode] = useState<"api" | "upload" | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [apiSettings, setApiSettings] = useState<ReportApiSettings>(DEFAULT_REPORT_API_SETTINGS);
@@ -176,7 +181,10 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       const insights: ReportInsights = report.summary && report.tags
         ? { summary: report.summary, tags: report.tags, source: "curated" }
         : buildReportFallbackInsights(report.text);
-      return { report, classification, insights };
+      const sideInfo = report.side && report.department
+        ? { side: report.side, department: report.department, source: "curated" as const }
+        : classifyReportSide(report.text, report.fileName ?? "", classification.institutionId ?? "", report.reportType);
+      return { report, classification, insights, sideInfo };
     }), [reports]);
 
   const identificationById = useMemo(() => new Map(classified.map((item) => [item.report.id, item.classification])), [classified]);
@@ -191,15 +199,21 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return classified.filter(({ report, classification }) => {
+    return classified.filter(({ report, classification, sideInfo }) => {
       if (institutionFilter !== "all" && classification.name !== institutionFilter) return false;
+      if (sideFilter !== "all" && sideInfo.side !== sideFilter) return false;
       if (!q) return true;
       return [report.title, report.fileName ?? "", report.reportType, report.excerpt, classification.name]
         .join(" ")
         .toLowerCase()
         .includes(q);
     });
-  }, [classified, institutionFilter, query]);
+  }, [classified, institutionFilter, query, sideFilter]);
+  const sideCounts = useMemo(() => ({
+    all: classified.length,
+    Buyside: classified.filter((item) => item.sideInfo.side === "Buyside").length,
+    Sellside: classified.filter((item) => item.sideInfo.side === "Sellside").length,
+  }), [classified]);
 
   const selectedItem = selectedId ? classified.find((item) => item.report.id === selectedId) ?? null : null;
 
@@ -486,12 +500,32 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
             </button>
           </div>
           <p className="form-hint">
-            机构识别 Agent 会读取首页与全文中的机构名称、域名、署名等证据，给出机构名称、置信度与命中证据；标题/日期/类型为自动提取的辅助信息。
+            机构识别 Agent 会读取首页与全文中的机构名称、域名、署名等，给出机构名称、置信度与部门；Buy/Sellside 分类根据报告内的 department / desk 判断。
             上传的 PDF 可直接在页面内预览，上传项仅保存在当前会话，刷新页面后清空。
           </p>
           {uploadStatus.message && <div className={`status-banner status-${uploadStatus.kind}`} role={uploadStatus.kind === "error" ? "alert" : "status"}>{uploadStatus.message}</div>}
         </section>
       )}
+
+      <div className="report-side-tabs" role="tablist" aria-label="Report 按机构属性分类">
+        {([
+          ["all", "全部", sideCounts.all],
+          ["Sellside", "Sellside", sideCounts.Sellside],
+          ["Buyside", "Buyside", sideCounts.Buyside],
+        ] as const).map(([value, label, count]) => (
+          <button
+            type="button"
+            key={value}
+            role="tab"
+            aria-selected={sideFilter === value}
+            className={`report-side-tab side-${value.toLowerCase()}${sideFilter === value ? " active" : ""}`}
+            onClick={() => setSideFilter(value)}
+          >
+            {label} <span>{count}</span>
+          </button>
+        ))}
+        <span className="report-side-note">分类依据：报告内部门 / desk（Sellside = 卖方研究，Buyside = 买方资管 / 投资机构）</span>
+      </div>
 
       <div className="report-toolbar">
         <div className="report-stats">
@@ -519,13 +553,14 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
         <div className="empty-state">没有符合当前筛选条件的报告。请清空搜索/机构筛选，或上传新报告。</div>
       ) : (
         <section className="report-grid" aria-label="报告列表">
-          {visible.map(({ report, classification, insights }) => (
+          {visible.map(({ report, classification, insights, sideInfo }) => (
             <article className="report-card compact" key={report.id} onClick={() => setSelectedId(report.id)}>
               <div className="report-card-top">
                 <span className="institution-badge" style={{ color: classification.color, borderColor: `${classification.color}55`, backgroundColor: `${classification.color}12` }}>
                   {classification.shortName}
                 </span>
                 <div className="report-card-top-right">
+                  <span className={`side-pill side-${sideInfo.side.toLowerCase()}`}>{sideInfo.side}</span>
                   <span className="report-date-mini">{displayDate(report.publishedDate)} · {report.reportType}</span>
                   <span className={`report-source-pill source-${report.sourceKind}`}>
                     {report.sourceKind === "demo" ? "Demo PDF" : report.sourceKind === "upload" ? "本次上传" : "API"}
@@ -533,6 +568,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                 </div>
               </div>
               <h3 title={report.title}>{report.title}</h3>
+              <div className="report-desk-line" title={sideInfo.department}>{sideInfo.department}</div>
               <TagRows rows={insights.tags} dense />
               <div className="report-card-foot compact">
                 <span className="report-pages-mini">{report.pages !== null ? `${report.pages} 页` : "文本报告"}</span>
@@ -551,7 +587,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       )}
 
       <footer className="view-footer">
-        <span>Demo 报告：{bundle.reports.length} 份你提供的完整 PDF（4 份 Morgan Stanley + 1 份 Goldman Sachs）；每张卡片可直接「打开 PDF ↗」在新标签访问原文件，或用「页内预览与识别依据」通过内置 PDF.js 阅读器和识别分析查看。上传与 API 文本仅保存在当前浏览器会话。</span>
+        <span>Demo 报告：{bundle.reports.length} 份（Sellside 5 份：MS ×4、GS ×1；Buyside 4 份：BlackRock、Apollo、Oaktree、Brookfield）；PDF 可直接「打开 PDF ↗」或页内 PDF.js 阅读器查看，文本型报告（Apollo / Oaktree）显示原文摘要并提供外部原文链接。上传与 API 文本仅保存在当前浏览器会话。</span>
         <span>机构识别为本地规则 Agent，结果仅供研究参考；研报内容版权归原作者/机构所有。</span>
       </footer>
 
@@ -640,6 +676,8 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                   </div>
                 </div>
                 <dl className="report-facts">
+                  <div><dt>Buy / Sell side</dt><dd>{selectedItem.sideInfo.side}{selectedItem.sideInfo.source === "auto" ? " · 按部门自动判断" : ""}</dd></div>
+                  <div><dt>部门 / 团队</dt><dd>{selectedItem.sideInfo.department}</dd></div>
                   <div><dt>发布日期</dt><dd>{displayDate(selectedItem.report.publishedDate)}</dd></div>
                   <div><dt>报告类型</dt><dd>{selectedItem.report.reportType}</dd></div>
                   <div><dt>页数</dt><dd>{selectedItem.report.pages !== null ? `${selectedItem.report.pages} 页` : "未提供"}</dd></div>

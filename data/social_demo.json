@@ -4,8 +4,8 @@
     "snapshotOf": "Recent original posts plus selected archive posts relevant to tracked Panel instruments (for Alert demo)",
     "fetchedAt": "2026-12-30T07:47:18Z",
     "perAccountLimit": 20,
-    "accountCount": 4,
-    "postCount": 87,
+    "accountCount": 5,
+    "postCount": 103,
     "note": "Bundled demonstration snapshot: latest 20 original posts per tracked account from Xquik plus selected archive posts relevant to SPX/HSI/0700.HK matching for the Alert panel. Live refresh fetches the tracked accounts with user-supplied credentials via Xquik or X Developer API.",
     "archiveAdditions": [
       "2123101979375235386",
@@ -14,7 +14,23 @@
       "2116086982090846648",
       "2068152025586745446",
       "2052950435586011325",
-      "2059073666760192466"
+      "2059073666760192466",
+      "2132570982665818227",
+      "2129603843830718791",
+      "2128515246222422412",
+      "2128159233166233699",
+      "2120535338451968189",
+      "2119996826216518090",
+      "2117280600126312582",
+      "2116255335635677312",
+      "2115140745527267743",
+      "2103225775889555959",
+      "2102764482657206500",
+      "2102422748056400371",
+      "2102046336291901603",
+      "2095859431510569331",
+      "2066528290631033115",
+      "1497337607667142657"
     ]
   },
   "accounts": [
@@ -76,6 +92,21 @@
       "followers": 239336382,
       "following": 1440,
       "description": "https://t.co/ZdBx5WABYx",
+      "verified": true
+    },
+    {
+      "id": "howardmarks",
+      "handle": "hmarksofficial",
+      "name": "Howard Marks",
+      "role": "Oaktree · Co-Chairman & Co-Founder",
+      "focus": "Long-term investing · Risk",
+      "color": "#9b4700",
+      "initials": "HM",
+      "xUserId": "998737283346972672",
+      "xName": "Howard Marks",
+      "followers": 234264,
+      "following": 27,
+      "description": "NY Times Best-Selling Author and Co-Chairman & Co-Founder of @Oaktree. Account run by Howard’s team.  Disclosures: https://t.co/oy2o0BjJfn",
       "verified": true
     }
   ],
@@ -957,6 +988,26 @@
       "source": "snapshot"
     },
     {
+      "id": "2132570982665818227",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "It was a pleasure to speak with @PeterMallouk about my investment philosophy and the importance of putting together a portfolio that will serve you well in a variety of scenarios.\n\nWatch the full interview here: \nhttps://t.co/FU688lC0iZ https://t.co/vJ2NkL6Emx",
+      "createdAt": "2026-12-14T20:18:38Z",
+      "url": "https://x.com/hmarksofficial/status/2132570982665818227",
+      "lang": "en",
+      "likeCount": 337,
+      "replyCount": 9,
+      "repostCount": 31,
+      "viewCount": 27989,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/amplify_video_thumb/2132570590301016064/img/draZUdm3HV-bJt04.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
       "id": "2131535212517748817",
       "accountId": "honghao",
       "handle": "HAOHONG_CFA",
@@ -975,6 +1026,24 @@
         "https://pbs.twimg.com/media/HZS7-KmbAAEeadf.jpg"
       ],
       "source": "snapshot"
+    },
+    {
+      "id": "2129603843830718791",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "It was an honor to write about what put Warren Buffett in a class of his own, as an investor and as a person. In case you missed it, here's a link to my op-ed piece in the @FT : https://t.co/cPX9J9Bha1",
+      "createdAt": "2026-12-06T15:48:17Z",
+      "url": "https://x.com/hmarksofficial/status/2129603843830718791",
+      "lang": "en",
+      "likeCount": 1020,
+      "replyCount": 13,
+      "repostCount": 118,
+      "viewCount": 50512,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [],
+      "source": "archive-snapshot"
     },
     {
       "id": "2129469400877256783",
@@ -1013,6 +1082,46 @@
       "isRetweet": false,
       "mediaUrls": [],
       "source": "snapshot"
+    },
+    {
+      "id": "2128515246222422412",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "I spoke with @KellyCNBC yesterday about what made Warren Buffett a one-of-a-kind investor.\n\nHere's a link to the full interview: https://t.co/1gcE1iq7xE https://t.co/bU1Nzp7ura",
+      "createdAt": "2026-12-03T15:42:35Z",
+      "url": "https://x.com/hmarksofficial/status/2128515246222422412",
+      "lang": "en",
+      "likeCount": 551,
+      "replyCount": 22,
+      "repostCount": 56,
+      "viewCount": 35073,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/amplify_video_thumb/2128508594429497344/img/lMHNArPKWlKk0Dvl.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2128159233166233699",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "https://t.co/cLm1aCv6BI",
+      "createdAt": "2026-12-02T16:07:55Z",
+      "url": "https://x.com/hmarksofficial/status/2128159233166233699",
+      "lang": "zxx",
+      "likeCount": 2050,
+      "replyCount": 26,
+      "repostCount": 296,
+      "viewCount": 95574,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/media/HYi9e2GXwAAagS9.jpg"
+      ],
+      "source": "archive-snapshot"
     },
     {
       "id": "2126222467115188411",
@@ -1147,6 +1256,46 @@
       "isReply": false,
       "isRetweet": false,
       "mediaUrls": [],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2120535338451968189",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "My latest memo assembles the critical questions one needs to consider to make intelligent, long-term investments in AI. While they can’t be answered definitively, investors mustn't let uncertainty result in inaction. \n\nYou can read it here: https://t.co/pbR1WZ0Qmx https://t.co/qO0SCGG7YN",
+      "createdAt": "2026-11-11T15:13:16Z",
+      "url": "https://x.com/hmarksofficial/status/2120535338451968189",
+      "lang": "en",
+      "likeCount": 1469,
+      "replyCount": 41,
+      "repostCount": 263,
+      "viewCount": 135367,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/media/HW2m8fxXsAA9b3Y.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2119996826216518090",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "If you wait at a bus stop long enough, you’re guaranteed to catch a bus, but if you run from bus stop to bus stop, you may never catch a bus. https://t.co/6hYzgmLFkj\n\nGreat to see Brookfield's \"Own What's Next\" campaign in Hong Kong, the first stop on my APAC trip to catch up with Oaktree and Brookfield colleagues and clients.",
+      "createdAt": "2026-11-10T03:33:25Z",
+      "url": "https://x.com/hmarksofficial/status/2119996826216518090",
+      "lang": "en",
+      "likeCount": 1048,
+      "replyCount": 37,
+      "repostCount": 76,
+      "viewCount": 67249,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/media/HWu9zR2WsAAynoH.jpg"
+      ],
       "source": "archive-snapshot"
     },
     {
@@ -1601,6 +1750,46 @@
       "source": "snapshot"
     },
     {
+      "id": "2117280600126312582",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "In the last few months there have been some stumbles in AI land. It somewhat burst the bubble of infallibility. That's very healthy.\n\nYou can watch the full interview here: https://t.co/iXg6AHg7Ak https://t.co/vMM6G5Y819",
+      "createdAt": "2026-11-02T15:40:06Z",
+      "url": "https://x.com/hmarksofficial/status/2117280600126312582",
+      "lang": "en",
+      "likeCount": 344,
+      "replyCount": 14,
+      "repostCount": 28,
+      "viewCount": 30250,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/media/HWGjd4gXAAAu6ee.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2116255335635677312",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "AI is the least knowable thing I’ve seen in my career. With something as uncertain as AI, despite its great potential, I’m biased to playing it in the safer way.\n\nI spoke about this today with @KellyCNBC https://t.co/Xs2Q3LJUkS",
+      "createdAt": "2026-10-30T19:46:04Z",
+      "url": "https://x.com/hmarksofficial/status/2116255335635677312",
+      "lang": "en",
+      "likeCount": 890,
+      "replyCount": 31,
+      "repostCount": 93,
+      "viewCount": 109509,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/amplify_video_thumb/2116239065221566464/img/TO-OgCmB-zSi-Fk3.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
       "id": "2116086982090846648",
       "accountId": "honghao",
       "handle": "HAOHONG_CFA",
@@ -1616,6 +1805,122 @@
       "isReply": false,
       "isRetweet": false,
       "mediaUrls": [],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2115140745527267743",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "Risk is uncertainty. Risk is the range of possibilities, some of which are negative. People have to think about this, not just what'll happen if everything goes as they hope, but will they survive if things don't go as they hope?\n\nI spoke about risk and much more on the @handelsblatt Invest podcast with Astrid Doerner. Listen to the full interview: https://t.co/C4Myu22Dt1",
+      "createdAt": "2026-10-27T17:57:05Z",
+      "url": "https://x.com/hmarksofficial/status/2115140745527267743",
+      "lang": "en",
+      "likeCount": 373,
+      "replyCount": 15,
+      "repostCount": 37,
+      "viewCount": 28906,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/amplify_video_thumb/2115140243305140225/img/ssQxG3xqVPwcg84A.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2103225775889555959",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "Great chatting with @edels0n about my latest memo.\n\nYou can watch the interview here: https://t.co/nZfjK2us24",
+      "createdAt": "2026-09-24T20:51:15Z",
+      "url": "https://x.com/hmarksofficial/status/2103225775889555959",
+      "lang": "en",
+      "likeCount": 258,
+      "replyCount": 8,
+      "repostCount": 27,
+      "viewCount": 68586,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2102764482657206500",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "Had a great discussion yesterday with @andrewrsorkin, @BeckyQuick & @JoeSquawk about my latest memo, which examines why the U.S. can’t ignore the laws of economics and expect to come out ahead.\n\nOur conversation covered the Treasury’s bond buybacks, the U.S. deficit and the demand for capital that is pushing up long-dated government bond yields.\n\nWatch the full video at this link: https://t.co/7GEB1Yayye\nYou can read my memo here: https://t.co/gOFY0lmLNs",
+      "createdAt": "2026-09-23T14:18:14Z",
+      "url": "https://x.com/hmarksofficial/status/2102764482657206500",
+      "lang": "en",
+      "likeCount": 705,
+      "replyCount": 15,
+      "repostCount": 74,
+      "viewCount": 99012,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2102422748056400371",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "My latest memo discusses recent attempts to rein in long-dated government bond yields and why the only sustainable solution is responding to the underlying factors pushing interest rates up, even if politically uncomfortable.\n\nYou can read it here: https://t.co/RakxMnFvOY https://t.co/KWAt8kY2os",
+      "createdAt": "2026-09-22T15:40:18Z",
+      "url": "https://x.com/hmarksofficial/status/2102422748056400371",
+      "lang": "en",
+      "likeCount": 2712,
+      "replyCount": 79,
+      "repostCount": 371,
+      "viewCount": 870541,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/media/HS1OG65XQAEa6P5.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2102046336291901603",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "There’s an unusual amount of uncertainty around investment in pure-play AI, but the fact that it’s present doesn’t mean you don’t do something. I discussed how to think about AI investing with Bloomberg's David Gura and Christina Ruffini at the QEF. Watch the full interview: https://t.co/IBGP0NXH3a",
+      "createdAt": "2026-09-21T14:44:35Z",
+      "url": "https://x.com/hmarksofficial/status/2102046336291901603",
+      "lang": "en",
+      "likeCount": 573,
+      "replyCount": 13,
+      "repostCount": 57,
+      "viewCount": 76959,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/amplify_video_thumb/2102029284986486784/img/nBpOTkHMNVHAJaX5.jpg"
+      ],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2095859431510569331",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "If you’re looking for some good books to read over Labor Day weekend, here are two of my favorites that influenced my approach to investing.\n\nI recommended them during my chat with the hosts of the My First Million podcast.\n\nWatch the full episode here:\nhttps://t.co/xzj0gW3AtM https://t.co/jlwferLlTr",
+      "createdAt": "2026-09-04T13:00:02Z",
+      "url": "https://x.com/hmarksofficial/status/2095859431510569331",
+      "lang": "en",
+      "likeCount": 335,
+      "replyCount": 15,
+      "repostCount": 40,
+      "viewCount": 45699,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [
+        "https://pbs.twimg.com/amplify_video_thumb/2095720586760814592/img/6nfSGOl7oBFgZTHZ.jpg"
+      ],
       "source": "archive-snapshot"
     },
     {
@@ -1649,6 +1954,24 @@
       "replyCount": 2,
       "repostCount": 5,
       "viewCount": 20686,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "2066528290631033115",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "Howard Marks joined @Edels0n and @ProfGalloway on @ProfGMarkets podcast for a wide-ranging conversation about assessing risk amid uncertainty and navigating a world shaped by technological change.\n\nWatch/Listen: https://t.co/M2IUF1bg7Z",
+      "createdAt": "2026-06-15T14:28:33Z",
+      "url": "https://x.com/hmarksofficial/status/2066528290631033115",
+      "lang": "en",
+      "likeCount": 105,
+      "replyCount": 35,
+      "repostCount": 15,
+      "viewCount": 37838,
       "isReply": false,
       "isRetweet": false,
       "mediaUrls": [],
@@ -1721,6 +2044,24 @@
       "replyCount": 1549,
       "repostCount": 3479,
       "viewCount": 3925660,
+      "isReply": false,
+      "isRetweet": false,
+      "mediaUrls": [],
+      "source": "archive-snapshot"
+    },
+    {
+      "id": "1497337607667142657",
+      "accountId": "howardmarks",
+      "handle": "hmarksofficial",
+      "authorName": "Howard Marks",
+      "text": "This professorship will support today’s students in exploring the intersection of behavior and business in the global marketplace. #Education",
+      "createdAt": "2022-02-25T22:27:59Z",
+      "url": "https://x.com/hmarksofficial/status/1497337607667142657",
+      "lang": "en",
+      "likeCount": 54,
+      "replyCount": 3,
+      "repostCount": 4,
+      "viewCount": 0,
       "isReply": false,
       "isRetweet": false,
       "mediaUrls": [],

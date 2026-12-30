@@ -14,7 +14,7 @@ const sourceDir = path.resolve(frontendDir, "..", "filter");
 const targetDir = path.resolve(frontendDir, "filter");
 
 mkdirSync(targetDir, { recursive: true });
-for (const filename of ["pass-through.mjs", "index.mjs", "index.d.mts"]) {
+for (const filename of ["pass-through.mjs", "account-filter.mjs", "tag-filter.mjs", "index.mjs", "index.d.mts"]) {
   copyFileSync(path.join(sourceDir, filename), path.join(targetDir, filename));
 }
 console.log("Synced filter pipeline from ../filter to ./filter");

@@ -4,8 +4,14 @@
 The frontend imports `applyFilterPipeline` from `filter/index.mjs` and runs every
 bundled or freshly fetched post through it before rendering.
 
-Current state: only **pass-through** is registered, so nothing is filtered. That is
-intentional — the filter feature is a placeholder for the next iteration.
+Current state: the Social Media view builds active **account** and **tag** filters
+with `createAccountFilter` / `createTagFilter` and runs them through
+`applyFilterPipeline`. `defaultFilters` still contains the pass-through
+placeholder for callers that want no filtering.
+
+- `createAccountFilter({ accountId, getAccountId })` — filter by account id (`all` keeps everything).
+- `createTagFilter({ product, stance, horizon, getTags })` — filter by the generated tag rows; a post passes when at least one of its rows matches every selected dimension.
+- `passThrough` — original placeholder kept for compatibility / future pipeline defaults.
 
 ## Adding a filter
 
