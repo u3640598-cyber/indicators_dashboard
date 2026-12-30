@@ -2,9 +2,12 @@
 
 import { useState, type FormEvent } from "react";
 import AssetTrendChart from "./asset-trend-chart";
-import { summarizeAsset, type AssetDailyRecord, type AssetIndicatorRecord } from "./asset-data";
+import { summarizeAsset, type AssetDailyRecord, type AssetIndicatorRecord, type SpxBreadthRecord } from "./asset-data";
 import KpiTiles, { Sparkline } from "./kpi-tiles";
 import { seriesColors } from "./series-colors";
+import SpxBreadthChart from "./spx-breadth-chart";
+import AlertPanel from "./alerts/alert-panel";
+import type { SocialAccount, SocialPost } from "./social/social-types";
 
 export type AssetProfile = {
   id: string;
@@ -35,10 +38,13 @@ function toneClass(value: number | null) {
   return value === null || value === 0 ? "" : value > 0 ? "positive" : "negative";
 }
 
-export default function AssetDashboard({ profile, records, indicators }: {
+export default function AssetDashboard({ profile, records, indicators, spxBreadth, socialAccounts, socialPosts }: {
   profile: AssetProfile;
   records: AssetDailyRecord[];
   indicators: AssetIndicatorRecord[];
+  spxBreadth?: SpxBreadthRecord[];
+  socialAccounts: SocialAccount[];
+  socialPosts: SocialPost[];
 }) {
   const [symbolInput, setSymbolInput] = useState(profile.symbol ?? profile.shortName ?? "");
   const [tickerMessage, setTickerMessage] = useState("");
@@ -49,6 +55,7 @@ export default function AssetDashboard({ profile, records, indicators }: {
   const changeClass = toneClass(change);
   const changeDirection = change === null || change === 0 ? "" : change > 0 ? "▲ " : "▼ ";
   const latestIndicator = indicators[indicators.length - 1];
+  const latestSpxBreadth = profile.id === "spx" && spxBreadth && spxBreadth.length > 0 ? spxBreadth[spxBreadth.length - 1] : null;
   const indicatorsByDate = new Map(indicators.map((record) => [record.date, record]));
   const recentIndicators = indicators.slice(-60);
   const metricDefs = [
@@ -157,8 +164,40 @@ export default function AssetDashboard({ profile, records, indicators }: {
         </div>
       </section>
 
+      <AlertPanel
+        instrumentId={profile.id === "spx" ? "spx" : "ticker-0700hk"}
+        instrumentName={profile.name}
+        posts={socialPosts}
+        accounts={socialAccounts}
+      />
+
       <KpiTiles items={kpis} />
       <p className="kpi-note">迷你走势：最近 60 条指标数据；刻度线为参考水平，并非买卖信号。BIAS 刻度根据近期绝对值自动调整。</p>
+
+      {profile.id === "spx" && spxBreadth && spxBreadth.length > 0 && latestSpxBreadth && (
+        <section className="panel breadth-panel spx-breadth-panel" aria-labelledby="spx-breadth-title">
+          <div className="breadth-heading">
+            <div>
+              <h2 id="spx-breadth-title">S&amp;P 500 市场宽度</h2>
+              <p>S&amp;P 500 成份股收盘价高于 50 日 / 200 日移动平均线的比例（Market Breadth）</p>
+            </div>
+            <div className="breadth-meta">
+              <span className="breadth-date">宽度数据截至 {displayDate(latestSpxBreadth.date)}</span>
+              <div className="spx-breadth-latest">
+                <span><i aria-hidden="true" style={{ backgroundColor: seriesColors.breadth20 }} />50 日均线 <strong>{latestSpxBreadth.breadth50 === null ? "—" : `${numberFormat.format(latestSpxBreadth.breadth50)}%`}</strong></span>
+                <span><i aria-hidden="true" style={{ backgroundColor: seriesColors.breadth200 }} />200 日均线 <strong>{latestSpxBreadth.breadth200 === null ? "—" : `${numberFormat.format(latestSpxBreadth.breadth200)}%`}</strong></span>
+              </div>
+            </div>
+          </div>
+          <SpxBreadthChart data={spxBreadth.map((record) => [Date.parse(`${record.date}T00:00:00Z`), record.breadth50, record.breadth200])} />
+          <p className="chart-note">
+            口径：S&amp;P 500 成份股中收盘价高于 50 日 / 200 日移动平均线的百分比。数据区间：{displayDate(spxBreadth[0].date)} — {displayDate(latestSpxBreadth.date)}。
+            参考来源：<a href="https://www.macromicro.me/charts/84638/S-P-500-shi-chang-kuan-du-Market-Breadth" target="_blank" rel="noreferrer">MacroMicro · S&amp;P 500 市场宽度（图表 84638）</a>。
+            历史序列截至 2026.12.08 采用 MacroMicro 公开镜像（图表 81081，above_50d / above_200d），2026.12.09 — 2026.12.29 由本地 S&amp;P 500 成份股收盘价按同一口径延伸计算并锚定接续；图表 84638 当前页面受 Cloudflare 人机验证保护，未能直接抓取其最新序列。
+            背景色带与 HSI 市场宽度保持一致：0–20% 红色、20–30% 浅红色、70–80% 浅绿色、80–100% 绿色；参考线与色带仅供观察，并非实时行情或买卖信号。
+          </p>
+        </section>
+      )}
 
       <section className="asset-metrics" aria-label="关键区间表现">
         <div className="asset-metric">

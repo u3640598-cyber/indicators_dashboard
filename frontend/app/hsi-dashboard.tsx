@@ -10,6 +10,8 @@ import { seriesColors } from "./series-colors";
 import { alignHsahpData, type HsahpRecord } from "./hsahp-data";
 import type { DailyRecord, IndicatorRecord } from "./price-data";
 import { alignVolatilityData, type VolatilityRecord } from "./volatility-data";
+import AlertPanel from "./alerts/alert-panel";
+import type { SocialAccount, SocialPost } from "./social/social-types";
 
 const numberFormat = new Intl.NumberFormat("zh-CN", {
   minimumFractionDigits: 2,
@@ -31,9 +33,11 @@ export type HsiDashboardProps = {
   breadthRecords: BreadthRecord[];
   hsahpRecords: HsahpRecord[];
   volatilityRecords: VolatilityRecord[];
+  socialAccounts: SocialAccount[];
+  socialPosts: SocialPost[];
 };
 
-export default function HsiDashboard({ records, indicatorRecords, breadthRecords, hsahpRecords, volatilityRecords }: HsiDashboardProps) {
+export default function HsiDashboard({ records, indicatorRecords, breadthRecords, hsahpRecords, volatilityRecords, socialAccounts, socialPosts }: HsiDashboardProps) {
   const indicatorsByDate = new Map(indicatorRecords.map((record) => [record.date, record]));
   const latestIndicator = indicatorRecords[indicatorRecords.length - 1];
   const latestBreadth = breadthRecords[breadthRecords.length - 1];
@@ -84,6 +88,8 @@ export default function HsiDashboard({ records, indicatorRecords, breadthRecords
           {latest.volume !== 0 && <div><span>成交量 <small>（原始数值）</small></span><strong>{volumeFormat.format(latest.volume)}</strong></div>}
         </div>
       </section>
+
+      <AlertPanel instrumentId="hsi" instrumentName="恒生指数（HSI）" posts={socialPosts} accounts={socialAccounts} />
 
       <KpiTiles items={kpis} />
       <p className="kpi-note">迷你走势：最近 60 条数据；刻度线为参考水平，并非买卖信号。BIAS 刻度根据近期绝对值自动调整。</p>

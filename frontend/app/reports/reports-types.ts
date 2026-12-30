@@ -9,6 +9,7 @@ export type DemoReport = {
   reportType: string;
   origin: string;
   excerpt: string;
+  publicFile?: string | null;
 };
 
 export type DemoReportBundle = {
@@ -25,6 +26,8 @@ export type LibraryReport = {
   reportType: string;
   excerpt: string;
   text: string;
+  fileUrl: string | null;
+  fileKind: "pdf" | "text" | null;
   sourceKind: ReportSourceKind;
   sourceLabel: string;
   url: string | null;

@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { parseAssetDaily, parseAssetIndicators, summarizeAsset, validateAssetIndicatorPrices } from "./asset-data.ts";
+import { parseAssetDaily, parseAssetIndicators, parseSpxBreadthData, summarizeAsset, validateAssetIndicatorPrices } from "./asset-data.ts";
 
 const load = (name) => JSON.parse(readFileSync(new URL(`../../data/${name}`, import.meta.url), "utf8"));
 
@@ -63,4 +63,28 @@ test("summarizeAsset computes range, 52 week range and returns", () => {
   assert.equal(summary.low52, 130);
   assert.equal(summary.allTimeHigh.date, "2026-12-29");
   assert.equal(summary.allTimeLow.close, 100);
+});
+
+test("S&P 500 breadth dataset parses and ends with the latest SPX date", () => {
+  const spx = parseAssetDaily(load("spx_daily.json"), "SPX");
+  const breadth = parseSpxBreadthData(load("spx_breadth.json"));
+  assert.equal(breadth.length, 5280);
+  assert.equal(breadth[0].date, "2006-01-03");
+  assert.equal(breadth.at(-1).date, spx.at(-1).date);
+  assert.equal(breadth.find((record) => record.date === "2026-12-08").breadth50, 58.48);
+  assert.equal(breadth.at(-1).breadth50, 50.01);
+  assert.equal(breadth.at(-1).breadth200, 55.48);
+  assert.ok(breadth.every((record) =>
+    (record.breadth50 === null || (record.breadth50 >= 0 && record.breadth50 <= 100)) &&
+    (record.breadth200 === null || (record.breadth200 >= 0 && record.breadth200 <= 100))));
+});
+
+test("S&P 500 breadth parser rejects bad values and mismatched metadata", () => {
+  const raw = load("spx_breadth.json");
+  const row = raw.data[0];
+  assert.throws(() => parseSpxBreadthData({ ...raw, data: [{ ...row, Breadth50: 101 }] }));
+  assert.throws(() => parseSpxBreadthData({ ...raw, data: [{ ...row, Date: "2026-02-30" }] }));
+  assert.throws(() => parseSpxBreadthData({ ...raw, data: [row, row] }));
+  assert.throws(() => parseSpxBreadthData({ ...raw, meta: { ...raw.meta, data_as_of: "2026-12-28" } }));
+  assert.throws(() => parseSpxBreadthData({ ...raw, meta: { ...raw.meta, source_url: "https://example.com" } }));
 });

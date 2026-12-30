@@ -144,3 +144,41 @@ export function summarizeAsset(records: AssetDailyRecord[]): AssetPerformance {
     allTimeLow,
   };
 }
+
+export type SpxBreadthRecord = {
+  date: string;
+  breadth50: number | null;
+  breadth200: number | null;
+};
+
+function isBreadthValue(value: unknown): value is number | null {
+  return value === null || (isFiniteNumber(value) && value >= 0 && value <= 100);
+}
+
+export function parseSpxBreadthData(json: unknown): SpxBreadthRecord[] {
+  if (!json || typeof json !== "object" || !("data" in json) || !Array.isArray(json.data) || json.data.length === 0 ||
+      !("meta" in json) || !json.meta || typeof json.meta !== "object" ||
+      !("source_url" in json.meta) || json.meta.source_url !== "https://www.macromicro.me/charts/84638/S-P-500-shi-chang-kuan-du-Market-Breadth" ||
+      !("definition" in json.meta) || typeof json.meta.definition !== "string" ||
+      !("data_as_of" in json.meta) || typeof json.meta.data_as_of !== "string" || !isValidDate(json.meta.data_as_of) ||
+      !("count" in json.meta) || json.meta.count !== json.data.length ||
+      !("date_range" in json.meta) || !Array.isArray(json.meta.date_range) || json.meta.date_range.length !== 2) {
+    throw new Error("Invalid or empty S&P 500 breadth JSON");
+  }
+  const dates = new Set<string>();
+  const records = json.data.map((row: unknown, index: number): SpxBreadthRecord => {
+    if (!row || typeof row !== "object" || !("Date" in row) || typeof row.Date !== "string" ||
+        !isValidDate(row.Date) || dates.has(row.Date) ||
+        !("Breadth50" in row) || !("Breadth200" in row) ||
+        !isBreadthValue(row.Breadth50) || !isBreadthValue(row.Breadth200)) {
+      throw new Error(`Invalid S&P 500 breadth JSON row ${index + 1}`);
+    }
+    dates.add(row.Date);
+    return { date: row.Date, breadth50: row.Breadth50, breadth200: row.Breadth200 };
+  }).sort((a, b) => a.date.localeCompare(b.date));
+  if (json.meta.date_range[0] !== records[0].date || json.meta.date_range[1] !== records[records.length - 1].date ||
+      json.meta.data_as_of !== records[records.length - 1].date) {
+    throw new Error("S&P 500 breadth metadata does not match records");
+  }
+  return records;
+}

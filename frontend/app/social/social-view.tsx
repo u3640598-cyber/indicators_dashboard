@@ -73,22 +73,23 @@ function formatSocialTime(iso: string): string {
 
 type Status = { kind: "idle" | "loading" | "success" | "error"; message: string };
 
-export default function SocialView({ snapshot }: { snapshot: SocialSnapshot }) {
+export type SocialDataSource = { provider: SocialProvider; label: string; fetchedAt: string };
+export type SocialDataState = { accounts: SocialAccount[]; posts: SocialPost[]; dataSource: SocialDataSource };
+
+export default function SocialView({ snapshot, data, onDataChange }: {
+  snapshot: SocialSnapshot;
+  data: SocialDataState;
+  onDataChange: (next: SocialDataState) => void;
+}) {
+  const { accounts, posts, dataSource } = data;
   const [settings, setSettings] = useState<SocialSettings>(DEFAULT_SOCIAL_SETTINGS);
   const [form, setForm] = useState<SocialSettings>(DEFAULT_SOCIAL_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [accounts, setAccounts] = useState<SocialAccount[]>(snapshot.accounts);
-  const [posts, setPosts] = useState<SocialPost[]>(snapshot.posts);
   const [selectedAccount, setSelectedAccount] = useState<string>("all");
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [status, setStatus] = useState<Status>({
     kind: "idle",
     message: `当前展示 ${snapshot.meta.provider} 快照：${snapshot.meta.postCount} 条近期原创帖子，抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)}。`,
-  });
-  const [dataSource, setDataSource] = useState<{ provider: SocialProvider; label: string; fetchedAt: string }>({
-    provider: "demo",
-    label: "Demo Snapshot",
-    fetchedAt: snapshot.meta.fetchedAt,
   });
   const [hydrated, setHydrated] = useState(false);
 
@@ -166,9 +167,11 @@ export default function SocialView({ snapshot }: { snapshot: SocialSnapshot }) {
 
   async function refresh() {
     if (settings.provider === "demo") {
-      setAccounts(snapshot.accounts);
-      setPosts(snapshot.posts);
-      setDataSource({ provider: "demo", label: "Demo Snapshot", fetchedAt: snapshot.meta.fetchedAt });
+      onDataChange({
+        accounts: snapshot.accounts,
+        posts: snapshot.posts,
+        dataSource: { provider: "demo", label: "Demo Snapshot", fetchedAt: snapshot.meta.fetchedAt },
+      });
       setSelectedAccount("all");
       setStatus({ kind: "success", message: `已载入内置 Demo 快照：${snapshot.meta.postCount} 条帖子，抓取于 ${formatSocialTime(snapshot.meta.fetchedAt)}。` });
       return;
@@ -179,10 +182,12 @@ export default function SocialView({ snapshot }: { snapshot: SocialSnapshot }) {
       const normalized = normalizeProviderResponse(payload, snapshot.accounts);
       if (normalized.posts.length === 0) throw new Error("API 返回成功，但没有可显示的帖子。");
       const failures = payload.results.filter((result) => result.error);
-      setAccounts(normalized.accounts);
-      setPosts(normalized.posts);
+      onDataChange({
+        accounts: normalized.accounts,
+        posts: normalized.posts,
+        dataSource: { provider: settings.provider, label: providerLabel(settings.provider), fetchedAt: payload.fetchedAt },
+      });
       setSelectedAccount("all");
-      setDataSource({ provider: settings.provider, label: providerLabel(settings.provider), fetchedAt: payload.fetchedAt });
       setStatus({
         kind: failures.length > 0 ? "error" : "success",
         message: `已通过 ${providerLabel(settings.provider)}${viaProxy ? " 代理" : ""} 更新：${normalized.posts.length} 条帖子，${normalized.accounts.length} 个账号，抓取于 ${formatSocialTime(payload.fetchedAt)}。${failures.length > 0 ? ` 部分账号失败：${failures.map((item) => `@${item.handle}（${item.error}）`).join("；")}` : ""}`,

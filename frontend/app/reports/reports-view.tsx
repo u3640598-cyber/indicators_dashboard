@@ -39,7 +39,13 @@ function newId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function createLibraryReport(raw: RawReportInput, sourceKind: ReportSourceKind, sourceLabel: string, id?: string): LibraryReport {
+function createLibraryReport(
+  raw: RawReportInput,
+  sourceKind: ReportSourceKind,
+  sourceLabel: string,
+  id?: string,
+  file?: { url: string | null; kind: "pdf" | "text" | null },
+): LibraryReport {
   const metadata = extractReportMetadata(raw.text, raw.fileName ?? "");
   return {
     id: id ?? newId(sourceKind),
@@ -50,6 +56,8 @@ function createLibraryReport(raw: RawReportInput, sourceKind: ReportSourceKind, 
     reportType: raw.reportType ?? metadata.reportType,
     excerpt: metadata.excerpt,
     text: raw.text,
+    fileUrl: file?.url ?? null,
+    fileKind: file?.kind ?? null,
     sourceKind,
     sourceLabel,
     url: raw.url ?? null,
@@ -113,8 +121,10 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       reportType: report.reportType,
       excerpt: report.excerpt.length > 460 ? `${report.excerpt.slice(0, 460)}…` : report.excerpt,
       text: report.excerpt,
+      fileUrl: report.publicFile ? `/indicators_dashboard/${report.publicFile}` : null,
+      fileKind: report.publicFile ? "pdf" : "text",
       sourceKind: "demo",
-      sourceLabel: "Demo 内置报告 · 首页摘录",
+      sourceLabel: "Demo 内置 PDF · 可直接预览",
       url: null,
       providedInstitution: null,
       addedAt: bundle.meta.generatedAt,
@@ -132,6 +142,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const blobUrlsRef = useRef<string[]>([]);
 
   useEffect(() => {
     const stored = readStoredReportSettings();
@@ -145,6 +156,11 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => () => {
+    for (const url of blobUrlsRef.current) URL.revokeObjectURL(url);
+    blobUrlsRef.current = [];
   }, []);
 
   const classified = useMemo(() =>
@@ -219,7 +235,8 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       const added: LibraryReport[] = [];
       let recognizedCount = 0;
       for (const raw of rawReports) {
-        const report = createLibraryReport(raw, "api", `${providerName(saved.provider)}${raw.providedInstitution ? ` · ${raw.providedInstitution}` : ""}`);
+        const file = raw.url && /\.pdf(?:\?|$)/i.test(raw.url) ? { url: raw.url, kind: "pdf" as const } : undefined;
+        const report = createLibraryReport(raw, "api", `${providerName(saved.provider)}${raw.providedInstitution ? ` · ${raw.providedInstitution}` : ""}`, undefined, file);
         added.push(report);
         if (classifyInstitution(raw.text, raw.fileName ?? "").institutionId) recognizedCount += 1;
       }
@@ -256,7 +273,16 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
           pages: parsed.pages,
           reportType: metadata.reportType,
         };
-        const report = createLibraryReport(raw, "upload", `本地上传 · ${file.name}`, newId("upload"));
+        let fileUrl: string | null = null;
+        let fileKind: "pdf" | "text" | null = null;
+        if (parsed.format === "pdf") {
+          fileUrl = URL.createObjectURL(file);
+          blobUrlsRef.current.push(fileUrl);
+          fileKind = "pdf";
+        } else {
+          fileKind = "text";
+        }
+        const report = createLibraryReport(raw, "upload", `本地上传 · ${file.name}`, newId("upload"), { url: fileUrl, kind: fileKind });
         added.push(report);
         const institution = classification.institutionId
           ? `${classification.name}（${Math.round(classification.confidence * 100)}%）`
@@ -450,8 +476,8 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
             </button>
           </div>
           <p className="form-hint">
-            机构识别 Agent 会读取首页与全文中的机构名称、域名、署名等证据，给出机构名称、置信度与命中证据；标题/日期/类型为自动提取的辅助信息，可点击报告卡查看识别依据。
-            上传项仅保存在当前会话，刷新页面后清空。
+            机构识别 Agent 会读取首页与全文中的机构名称、域名、署名等证据，给出机构名称、置信度与命中证据；标题/日期/类型为自动提取的辅助信息。
+            上传的 PDF 可直接在页面内预览，上传项仅保存在当前会话，刷新页面后清空。
           </p>
           {uploadStatus.message && <div className={`status-banner status-${uploadStatus.kind}`} role={uploadStatus.kind === "error" ? "alert" : "status"}>{uploadStatus.message}</div>}
         </section>
@@ -506,7 +532,9 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                   <i aria-hidden="true" style={{ backgroundColor: classification.color }} />
                   {classification.fromApiMetadata ? "API 标注来源" : classification.recognized ? "自动识别机构" : "未识别机构"}：{classification.name} · {confidenceText(classification)}
                 </span>
-                <button type="button" className="text-button" onClick={() => setSelectedId(report.id)}>识别依据与原文 →</button>
+                <button type="button" className="btn btn-secondary btn-small" onClick={() => setSelectedId(report.id)}>
+                  {report.fileKind === "pdf" ? "查看文件 →" : "查看文本与识别依据 →"}
+                </button>
               </div>
             </article>
           ))}
@@ -514,76 +542,109 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       )}
 
       <footer className="view-footer">
-        <span>Demo 报告：{bundle.reports.length} 份，来自你提供的 PDF 首页摘录，完整 PDF 不随仓库公开；API 与上传的内容仅保存在当前浏览器会话。</span>
+        <span>Demo 报告：{bundle.reports.length} 份你提供的完整 PDF（4 份 Morgan Stanley + 1 份 Goldman Sachs），点击「查看文件」可直接在页面内阅读；上传与 API 文本仅保存在当前浏览器会话。</span>
         <span>机构识别为本地规则 Agent，结果仅供研究参考；研报内容版权归原作者/机构所有。</span>
       </footer>
 
       {selectedItem && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedId(null); }}>
-          <div className="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="report-detail-title">
+          <div className="modal-card modal-viewer" role="dialog" aria-modal="true" aria-labelledby="report-detail-title">
             <div className="modal-head">
               <div>
-                <div className="section-kicker">INSTITUTION AGENT · EVIDENCE</div>
+                <div className="section-kicker">REPORT FILE &amp; INSTITUTION AGENT</div>
                 <h2 id="report-detail-title">{selectedItem.report.title}</h2>
               </div>
               <button type="button" className="icon-button" aria-label="关闭报告详情" onClick={() => setSelectedId(null)}>×</button>
             </div>
-            <div className="report-detail">
-              <div className="identification-card" style={{ borderColor: `${selectedItem.classification.color}55`, backgroundColor: `${selectedItem.classification.color}0d` }}>
-                <div className="identification-main">
-                  <span className="institution-badge large" style={{ color: selectedItem.classification.color, borderColor: `${selectedItem.classification.color}55`, backgroundColor: `${selectedItem.classification.color}14` }}>
-                    {selectedItem.classification.shortName}
-                  </span>
-                  <div>
-                    <small>{selectedItem.classification.fromApiMetadata ? "API 来源标注" : "自动识别机构"}</small>
-                    <strong>{selectedItem.classification.name}</strong>
-                    <span>{selectedItem.classification.category}</span>
-                  </div>
-                  <div className="confidence-block">
-                    <small>置信度</small>
-                    <strong>{confidenceText(selectedItem.classification)}</strong>
-                    {selectedItem.classification.recognized && (
-                      <div className="confidence-bar" aria-hidden="true">
-                        <i style={{ width: `${Math.round(selectedItem.classification.confidence * 100)}%`, backgroundColor: selectedItem.classification.color }} />
-                      </div>
+            <div className="report-detail-layout">
+              <section className="document-viewer" aria-label="报告文件预览">
+                <div className="document-viewer-bar">
+                  <span className="document-viewer-file">{selectedItem.report.fileName ?? "报告文本"}</span>
+                  <div className="document-viewer-actions">
+                    {selectedItem.report.fileUrl && selectedItem.report.fileKind === "pdf" && (
+                      <>
+                        <a className="btn btn-secondary btn-small" href={selectedItem.report.fileUrl} target="_blank" rel="noreferrer">新标签打开 PDF ↗</a>
+                        <a className="btn btn-secondary btn-small" href={selectedItem.report.fileUrl} download={selectedItem.report.fileName ?? "report.pdf"}>下载 PDF</a>
+                      </>
+                    )}
+                    {selectedItem.report.url && selectedItem.report.url !== selectedItem.report.fileUrl && (
+                      <a className="btn btn-secondary btn-small" href={selectedItem.report.url} target="_blank" rel="noreferrer">打开原文链接 ↗</a>
                     )}
                   </div>
                 </div>
-                {selectedItem.classification.evidence.length > 0 && (
-                  <div className="evidence-block">
-                    <span>命中证据</span>
-                    <ul>
-                      {selectedItem.classification.evidence.map((evidence, index) => <li key={`${evidence.slice(0, 20)}-${index}`}>{evidence}</li>)}
-                    </ul>
+                {selectedItem.report.fileUrl && selectedItem.report.fileKind === "pdf" ? (
+                  <iframe
+                    className="document-frame"
+                    src={selectedItem.report.fileUrl}
+                    title={`${selectedItem.report.title} PDF 预览`}
+                  />
+                ) : (
+                  <div className="document-text-pane">
+                    <div className="document-text-note">
+                      {selectedItem.report.sourceKind === "upload" ? "本地上传的文本内容（仅当前浏览器会话）" : "API / 文本内容"}
+                    </div>
+                    <pre>{selectedItem.report.text.length > 12000 ? `${selectedItem.report.text.slice(0, 12000)}…` : selectedItem.report.text}</pre>
                   </div>
                 )}
-                {selectedItem.classification.alternatives.length > 1 && (
-                  <details className="alternatives">
-                    <summary>其他候选机构（{selectedItem.classification.alternatives.length - 1}）</summary>
-                    <ul>
-                      {selectedItem.classification.alternatives.slice(1).map((alternative) => (
-                        <li key={alternative.institutionId}>{alternative.name} · 相对得分 {alternative.score}</li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-              </div>
-              <dl className="report-facts">
-                <div><dt>发布日期</dt><dd>{displayDate(selectedItem.report.publishedDate)}</dd></div>
-                <div><dt>报告类型</dt><dd>{selectedItem.report.reportType}</dd></div>
-                <div><dt>页数</dt><dd>{selectedItem.report.pages !== null ? `${selectedItem.report.pages} 页` : "未提供"}</dd></div>
-                <div><dt>来源</dt><dd>{selectedItem.report.sourceLabel}</dd></div>
-                <div><dt>文件名</dt><dd>{selectedItem.report.fileName ?? "—"}</dd></div>
-                <div><dt>字数（估算）</dt><dd>{new Intl.NumberFormat("zh-CN").format(extractReportMetadata(selectedItem.report.text, selectedItem.report.fileName ?? "").wordCount)}</dd></div>
-              </dl>
-              <div className="report-fulltext">
-                <span>可读文本摘录</span>
-                <p>{selectedItem.report.text.length > 4800 ? `${selectedItem.report.text.slice(0, 4800)}…` : selectedItem.report.text}</p>
-              </div>
-              <div className="add-panel-actions">
-                {selectedItem.report.url && <a className="btn btn-secondary" href={selectedItem.report.url} target="_blank" rel="noreferrer">打开原文链接 ↗</a>}
-                <button type="button" className="btn btn-primary" onClick={() => setSelectedId(null)}>关闭</button>
-              </div>
+              </section>
+
+              <aside className="report-analysis" aria-label="机构识别与元数据">
+                <div className="identification-card" style={{ borderColor: `${selectedItem.classification.color}55`, backgroundColor: `${selectedItem.classification.color}0d` }}>
+                  <div className="identification-main">
+                    <span className="institution-badge large" style={{ color: selectedItem.classification.color, borderColor: `${selectedItem.classification.color}55`, backgroundColor: `${selectedItem.classification.color}14` }}>
+                      {selectedItem.classification.shortName}
+                    </span>
+                    <div>
+                      <small>{selectedItem.classification.fromApiMetadata ? "API 来源标注" : "自动识别机构"}</small>
+                      <strong>{selectedItem.classification.name}</strong>
+                      <span>{selectedItem.classification.category}</span>
+                    </div>
+                    <div className="confidence-block">
+                      <small>置信度</small>
+                      <strong>{confidenceText(selectedItem.classification)}</strong>
+                      {selectedItem.classification.recognized && (
+                        <div className="confidence-bar" aria-hidden="true">
+                          <i style={{ width: `${Math.round(selectedItem.classification.confidence * 100)}%`, backgroundColor: selectedItem.classification.color }} />
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {selectedItem.classification.evidence.length > 0 && (
+                    <div className="evidence-block">
+                      <span>命中证据</span>
+                      <ul>
+                        {selectedItem.classification.evidence.map((evidence, index) => <li key={`${evidence.slice(0, 20)}-${index}`}>{evidence}</li>)}
+                      </ul>
+                    </div>
+                  )}
+                  {selectedItem.classification.alternatives.length > 1 && (
+                    <details className="alternatives">
+                      <summary>其他候选机构（{selectedItem.classification.alternatives.length - 1}）</summary>
+                      <ul>
+                        {selectedItem.classification.alternatives.slice(1).map((alternative) => (
+                          <li key={alternative.institutionId}>{alternative.name} · 相对得分 {alternative.score}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </div>
+                <dl className="report-facts">
+                  <div><dt>发布日期</dt><dd>{displayDate(selectedItem.report.publishedDate)}</dd></div>
+                  <div><dt>报告类型</dt><dd>{selectedItem.report.reportType}</dd></div>
+                  <div><dt>页数</dt><dd>{selectedItem.report.pages !== null ? `${selectedItem.report.pages} 页` : "未提供"}</dd></div>
+                  <div><dt>来源</dt><dd>{selectedItem.report.sourceLabel}</dd></div>
+                  <div><dt>文件名</dt><dd>{selectedItem.report.fileName ?? "—"}</dd></div>
+                  <div><dt>字数（估算）</dt><dd>{new Intl.NumberFormat("zh-CN").format(extractReportMetadata(selectedItem.report.text, selectedItem.report.fileName ?? "").wordCount)}</dd></div>
+                </dl>
+                <details className="report-fulltext">
+                  <summary>识别用文本摘录</summary>
+                  <p>{selectedItem.report.text.length > 4800 ? `${selectedItem.report.text.slice(0, 4800)}…` : selectedItem.report.text}</p>
+                </details>
+                <div className="report-analysis-foot">
+                  <span>标题、日期、类型为自动提取；机构识别基于本地规则与命中证据。</span>
+                  <button type="button" className="btn btn-primary" onClick={() => setSelectedId(null)}>关闭</button>
+                </div>
+              </aside>
             </div>
           </div>
         </div>
