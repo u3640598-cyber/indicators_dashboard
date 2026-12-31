@@ -2,6 +2,11 @@ import type { ReportInsights, ReportSide, TagRow } from "../insights/tagging.ts"
 
 export type ReportSourceKind = "demo" | "upload" | "api";
 
+export type DataTagPair = {
+  name: string;
+  value: string;
+};
+
 export type DemoReport = {
   id: string;
   fileName: string;
@@ -14,6 +19,7 @@ export type DemoReport = {
   publicFile?: string | null;
   summary?: ReportInsights["summary"];
   tags?: TagRow[];
+  dataTags?: DataTagPair[];
   side?: ReportSide;
   department?: string;
   url?: string | null;
@@ -37,6 +43,7 @@ export type LibraryReport = {
   fileKind: "pdf" | "text" | null;
   summary: ReportInsights["summary"] | null;
   tags: TagRow[] | null;
+  dataTags: DataTagPair[];
   side: ReportSide | null;
   department: string | null;
   sourceKind: ReportSourceKind;

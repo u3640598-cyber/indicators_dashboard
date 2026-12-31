@@ -998,6 +998,122 @@ def update_edward_jones(public_bundle: dict) -> tuple[bool, str]:
     return (True, f"Edward Jones: added Weekly Market Update {date_text}") if added else (False, f"Edward Jones: already have {date_text}")
 
 
+def extract_data_tags(institution: str, text: str, title: str = "") -> list[dict]:
+    """Return 1-3 (data name, numeric value) tag pairs used as the report's evidence."""
+    flat = clean_space(text)
+    pairs: list[dict] = []
+
+    def add(name: str, value: str) -> None:
+        value = clean_space(value).replace(" %", "%")
+        if not value or len(value) > 28:
+            return
+        if any(existing["name"].lower() == name.lower() for existing in pairs):
+            return
+        if len(pairs) < 3:
+            pairs.append({"name": name, "value": value})
+
+    def first(pattern: str, flags: int = re.I):
+        return re.search(pattern, flat, flags)
+
+    if institution == "GS":
+        match = first(r"year-end 2027 target of ([\d,]+)[^.]{0,100}?~?(\d+(?:\.\d+)?)% implied upside")
+        if match:
+            add("S&P 500 2027 Target", match.group(1).rstrip(","))
+            add("Implied Upside", f"~{match.group(2)}%")
+        match = first(r"S&P 500 ending (up|down) ([\d.]+)%")
+        if match:
+            sign = "+" if match.group(1).lower() == "up" else "-"
+            add("S&P 500 Weekly", f"{sign}{match.group(2)}%")
+    elif institution == "Nomura":
+        match = first(r"real rates are over (\d+)\s*bps")
+        if match:
+            add("US Real Rates", f">{match.group(1)}bps")
+        match = first(r"(\d+)\s+hikes are already in the price")
+        if match:
+            add("Rate Hikes Priced In", match.group(1))
+    elif institution == "BlackRock":
+        match = first(r"10[- ]year yields?[^.]{0,90}?to\s+(\d+(?:\.\d+)?%)")
+        if match:
+            add("10Y UST Yield", match.group(1))
+        match = first(r"S&P 500 (fell|gained|rose|declined|slipped)\s+(\d+(?:\.\d+)?%)")
+        if match:
+            sign = "-" if match.group(1).lower() in {"fell", "declined", "slipped"} else "+"
+            add("S&P 500 Weekly", f"{sign}{match.group(2)}")
+    elif institution == "First Trust":
+        match = first(r"Real GDP will end up growing close to ([\d.]+%)")
+        if match:
+            add("2026 Real GDP Growth", match.group(1))
+        match = first(r"Data center spending \(for AI\) nearly doubled to over \$([\d,.]+ billion)")
+        if match:
+            add("AI Data Center Spending", f">${match.group(1)}")
+    elif institution == "Wells Fargo":
+        match = first(r"10-year Treasury rose from [\d.]+%[^.]{0,80}?to ([\d.]+%)")
+        if match:
+            add("10Y UST Yield", match.group(1))
+        match = first(r"CPI\)?\s+inflation clocked in at ([\d.]+%)")
+        if match:
+            add("Headline CPI (YoY)", match.group(1))
+        match = first(r"core CPI[^.]{0,60}?at ([\d.]+%)")
+        if match:
+            add("Core CPI (YoY)", match.group(1))
+    elif institution == "TD":
+        match = first(r"Federal Reserve \(Fed Funds Rate\)\s*([\d.]+\s*-\s*[\d.]+%)")
+        if match:
+            add("Fed Funds Target", match.group(1).replace(" - ", "–"))
+        match = first(r"Bank of Canada \(Overnight Rate\)\s*([\d.]+%)")
+        if match:
+            add("BoC Overnight Rate", match.group(1))
+    elif institution == "Edward Jones":
+        match = first(r"WTI lower by about (\d+)% from recent highs")
+        if match:
+            add("WTI vs Recent Highs", f"-{match.group(1)}%")
+    elif institution == "Scotiabank":
+        match = first(r"Autos represent about (\d+)% of merchandise exports")
+        if match:
+            add("Autos Export Share", f"{match.group(1)}%")
+        match = first(r"threatened imposition of a (\d+)% auto tariff")
+        if match:
+            add("US Auto Tariff", f"{match.group(1)}%")
+    elif institution == "Amundi":
+        match = first(r"(\d+)\s*bps")
+        if match:
+            add("Rates", f"{match.group(1)}bps")
+    elif institution == "HSBC":
+        match = first(r"corporate yields above (\d+(?:\.\d+)?%)")
+        if match:
+            add("Corporate Yields", f">{match.group(1)}")
+    elif institution == "MS":
+        match = first(r"share of goods and services trending over 3% inflation, which has risen to (\d+)%")
+        if match:
+            add("Inflation Breadth", f"{match.group(1)}%")
+    elif institution == "BofA":
+        match = first(r"unemployment rate among recent college graduates has declined to ([\d.]+%)")
+        if match:
+            add("Recent Grad Unemployment", match.group(1))
+        match = first(r"were unfilled[^.]{0,110}?up (\d+)% from a year ago")
+        if match:
+            add("Unfilled Jobs (YoY)", f"+{match.group(1)}%")
+        match = first(r"unemployment rate among recent college graduates[^.]{0,80}?to ([\d.]+%)")
+        if match:
+            add("Recent Grad Unemployment", match.group(1))
+    elif institution == "JPM":
+        match = first(r"US Core PCE price index \(m/m\)\s+\w+\s+([\d.]+%)")
+        if match:
+            add("US Core PCE (MoM)", match.group(1))
+        match = first(r"US Headline PCE price index \(m/m\)\s+\w+\s+([\d.]+%)")
+        if match:
+            add("US Headline PCE (MoM)", match.group(1))
+    elif institution == "Apollo":
+        match = first(r"(\d+)\s+cents for every dollar")
+        if match:
+            add("Benefit per $1 Paid", f"{match.group(1)} cents")
+        match = first(r"Europe currently accounts for about ([\d.]+%) of global AI compute, compared with ([\d.]+%) for the US and ([\d.]+%) for China")
+        if match:
+            add("Europe AI Compute Share", match.group(1))
+            add("US AI Compute Share", match.group(2))
+    return pairs
+
+
 def main() -> int:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
@@ -1031,6 +1147,8 @@ def main() -> int:
         except Exception as error:  # keep other public sources moving if one changes its page
             results.append((name, False, f"{name}: FAILED — {type(error).__name__}: {error}"))
     kept = cap_auto_reports(public_bundle.get("reports", []), AUTO_LIMITS)
+    for report in kept:
+        report["dataTags"] = extract_data_tags(report.get("institution", ""), report.get("text", ""), report.get("title", ""))
     public_bundle["reports"] = kept
     public_bundle["meta"]["count"] = len(kept)
     if any(changed for _, changed, _ in results) or not public_bundle["meta"].get("updatedAt"):

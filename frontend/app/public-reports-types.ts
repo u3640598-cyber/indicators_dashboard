@@ -1,4 +1,5 @@
 import type { ReportSide } from "./insights/tagging.ts";
+import type { DataTagPair } from "./reports/reports-types.ts";
 
 export type AutoPublicReport = {
   id: string;
@@ -13,6 +14,7 @@ export type AutoPublicReport = {
   side: ReportSide;
   department: string;
   text: string;
+  dataTags?: DataTagPair[];
   source?: string;
   sha256?: string;
 };

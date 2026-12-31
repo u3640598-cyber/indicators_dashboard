@@ -1,8 +1,21 @@
 {
-  "current": "v1.5.0",
+  "current": "v1.6.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.6.0",
+      "name": "Data-Backed Report Tags",
+      "releasedAt": "2026-12-31",
+      "summary": "Report View 报告卡与详情新增「数据依据」tag 对：每项由数据名称 tag + 数值大小 tag 两个对应标签组成（如 10Y UST Yield + 4.90%、Headline CPI + 3.7%、S&P 500 2027 Target + 8,700）。自动公开报告的数据对由定时脚本从官方 PDF/HTML 文本中按来源规则提取，演示报告补充精编数据对；当前 24 张报告卡中 17 张带有数据依据 tag 对。",
+      "highlights": [
+        "新增 `data-tag-pairs.tsx`：每对数据由灰色「数据名称 tag」+ 橙色「数值 tag」相邻显示，卡片与报告详情弹窗都可见。",
+        "自动来源：`scraper/update_public_reports.py` 新增 `extract_data_tags`，按机构/来源模板解析文本中的真实数值（如 First Trust 2026 Real GDP Growth 2.4%、Wells Fargo 10Y UST Yield 4.90%、TD Fed Funds Target 4.00–4.25%、GS S&P 500 2027 Target 8,700 / Implied Upside ~25%、BlackRock 10Y UST Yield 4.89%、BofA Recent Grad Unemployment 5.2% 等）。",
+        "演示报告补充 dataTags：GS Global Views（2027 US Real GDP 2.0%、12M Recession Probability 20%、GDP Forecast Revision -0.3pp）、MS Top 10 Surprises（Cash Return >4.50%、2027 Core CPI ~3%、1Y CPI Swap >2.5%）、BlackRock Weekly（10Y UST Yield ~5.25%、YTD Change +110bp）。",
+        "当前 Report View 24 张卡（9 Demo + 15 auto）中 17 张带数据依据 tag 对；其余报告原文中无明确数值证据时留空，不强行编造。",
+        "PDF/HTML 抓取与定时工作流保持；54 tests通过、构建成功；历史 tags v1.0.0–v1.5.0 保持不变。"
+      ]
+    },
     {
       "version": "v1.5.0",
       "name": "Weekly Digest Expansion",

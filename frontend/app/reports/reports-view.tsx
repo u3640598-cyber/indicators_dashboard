@@ -42,6 +42,7 @@ import {
   type AgentReportSource,
 } from "./source-agent";
 import type { PublicReportsBundle } from "../public-reports-types";
+import DataTagPairs from "../data-tag-pairs";
 
 type Status = { kind: "idle" | "loading" | "success" | "error" | "warning"; message: string };
 
@@ -84,6 +85,7 @@ function createLibraryReport(
     fileKind: file?.kind ?? null,
     summary: null,
     tags: null,
+    dataTags: [],
     side: null,
     department: null,
     sourceKind,
@@ -153,6 +155,7 @@ export default function ReportsView({ bundle, publicReports }: { bundle: DemoRep
       fileKind: report.publicFile ? "pdf" : "text",
       summary: report.summary ?? null,
       tags: report.tags ?? null,
+      dataTags: report.dataTags ?? [],
       side: report.side ?? null,
       department: report.department ?? null,
       sourceKind: "demo",
@@ -174,6 +177,7 @@ export default function ReportsView({ bundle, publicReports }: { bundle: DemoRep
       fileKind: report.publicPdf ? "pdf" : "text",
       summary: null,
       tags: null,
+      dataTags: report.dataTags ?? [],
       side: report.side,
       department: report.department,
       sourceKind: "api",
@@ -898,6 +902,7 @@ export default function ReportsView({ bundle, publicReports }: { bundle: DemoRep
               <h3 title={report.title}>{report.title}</h3>
               <div className="report-desk-line" title={sideInfo.department}>{sideInfo.department}</div>
               <TagRows rows={insights.tags} dense />
+              <DataTagPairs pairs={report.dataTags} />
               <div className="report-card-foot compact">
                 <span className="report-pages-mini">{report.pages !== null ? `${report.pages} 页` : "文本报告"}</span>
                 <div className="report-card-actions">
@@ -1003,6 +1008,12 @@ export default function ReportsView({ bundle, publicReports }: { bundle: DemoRep
                     )}
                   </div>
                 </div>
+                {selectedItem.report.dataTags.length > 0 && (
+                  <div className="data-basis-block">
+                    <div className="report-summary-heading"><span>DATA BASIS · 判断依据</span></div>
+                    <DataTagPairs pairs={selectedItem.report.dataTags} />
+                  </div>
+                )}
                 <dl className="report-facts">
                   <div><dt>Buy / Sell side</dt><dd>{selectedItem.sideInfo.side}{selectedItem.sideInfo.source === "auto" ? " · 按部门自动判断" : ""}</dd></div>
                   <div><dt>部门 / 团队</dt><dd>{selectedItem.sideInfo.department}</dd></div>

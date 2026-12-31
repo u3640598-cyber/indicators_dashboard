@@ -87,7 +87,21 @@
         }
       ],
       "side": "Sellside",
-      "department": "Morgan Stanley Research · Global Macro Strategy"
+      "department": "Morgan Stanley Research · Global Macro Strategy",
+      "dataTags": [
+        {
+          "name": "Cash Return Assumption",
+          "value": ">4.50%"
+        },
+        {
+          "name": "2027 Core CPI",
+          "value": "~3%"
+        },
+        {
+          "name": "1Y CPI Swap",
+          "value": ">2.5%"
+        }
+      ]
     },
     {
       "id": "ms-cross-asset-2026-top-charts",
@@ -170,7 +184,21 @@
         }
       ],
       "side": "Sellside",
-      "department": "Goldman Sachs Global Investment Research · Economics Research"
+      "department": "Goldman Sachs Global Investment Research · Economics Research",
+      "dataTags": [
+        {
+          "name": "2027 US Real GDP Growth",
+          "value": "2.0%"
+        },
+        {
+          "name": "12M US Recession Probability",
+          "value": "20%"
+        },
+        {
+          "name": "GDP Forecast Revision",
+          "value": "-0.3pp"
+        }
+      ]
     },
     {
       "id": "ms-commodity-matters-2027",
@@ -248,6 +276,16 @@
           "product": "JGBs",
           "stance": "Bear",
           "horizon": "Mid term"
+        }
+      ],
+      "dataTags": [
+        {
+          "name": "10Y UST Yield",
+          "value": "~5.25%"
+        },
+        {
+          "name": "10Y Yield YTD Change",
+          "value": "+110bp"
         }
       ]
     },
