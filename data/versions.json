@@ -1,8 +1,22 @@
 {
-  "current": "v1.0.0",
+  "current": "v1.1.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.1.0",
+      "name": "Autonomous Public Feed",
+      "releasedAt": "2026-12-31",
+      "summary": "新增 GitHub Actions 定时批量智能体：固定公开来源报告自动抓取、分类、落盘并部署，所有访问者无需本地代理即可看到同一批最新公开报告；v1.0.0 保持不动，可随时回滚。",
+      "highlights": [
+        "GitHub Actions 新工作流 Refresh public report sources：每日 06:30 HKT 自动运行，也支持手动 workflow_dispatch。",
+        "固定公开来源：FactSet Earnings Insight（官方公开 PDF）、BlackRock Weekly Commentary（官方页面 → PDF）、Apollo Daily Spark（官方最新文章）、Brookfield Investment Outlook（官网 PDF 监测）。",
+        "自动输出：data/public_reports.json、SPX Data Reach 的新 FactSet 期次、frontend/public/auto-reports PDF；Report View 自动显示带「自动更新」标记的报告卡片。",
+        "无需 API Key（只读取公开来源）；未来接 LLM / 付费数据源时，用 GitHub Secrets 保存密钥，绝不放进前端。",
+        "保留策略与去重：BlackRock 最近 3 篇、Apollo 最近 2 篇、Brookfield 1 篇、FactSet auto 最近 8 篇；首次实测抓取 BlackRock 2026-12-14 Weekly PDF 与 Apollo 12-30 / 12-29 两篇文章。",
+        "版本控制：v1.0.0 标签/Release 未改动；v1.1.0 为新版本，可随时通过 GitHub tag 回滚到 v1.0.0。"
+      ]
+    },
     {
       "version": "v1.0.0",
       "name": "Data Reach Baseline",

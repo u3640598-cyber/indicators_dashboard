@@ -41,6 +41,7 @@ import {
   saveAgentSources,
   type AgentReportSource,
 } from "./source-agent";
+import type { PublicReportsBundle } from "../public-reports-types";
 
 type Status = { kind: "idle" | "loading" | "success" | "error" | "warning"; message: string };
 
@@ -137,9 +138,9 @@ function reportStats(reports: LibraryReport[], identifications: Map<string, Effe
   return { total: reports.length, institutions: institutions.size, recognized };
 }
 
-export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
-  const initialReports = useMemo<LibraryReport[]>(() =>
-    bundle.reports.map((report) => ({
+export default function ReportsView({ bundle, publicReports }: { bundle: DemoReportBundle; publicReports?: PublicReportsBundle }) {
+  const initialReports = useMemo<LibraryReport[]>(() => {
+    const demoReports: LibraryReport[] = bundle.reports.map((report) => ({
       id: report.id,
       title: report.title,
       fileName: report.fileName,
@@ -159,7 +160,31 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
       url: report.url ?? null,
       providedInstitution: null,
       addedAt: bundle.meta.generatedAt,
-    })), [bundle]);
+    }));
+    const autoReports: LibraryReport[] = (publicReports?.reports ?? []).map((report) => ({
+      id: report.id,
+      title: report.title,
+      fileName: report.fileName,
+      publishedDate: report.publishedDate,
+      pages: report.pages,
+      reportType: report.reportType,
+      excerpt: report.text.length > 460 ? `${report.text.slice(0, 460)}…` : report.text,
+      text: report.text,
+      fileUrl: report.publicPdf ? `/indicators_dashboard/${report.publicPdf}` : null,
+      fileKind: report.publicPdf ? "pdf" : "text",
+      summary: null,
+      tags: null,
+      side: report.side,
+      department: report.department,
+      sourceKind: "api",
+      sourceLabel: `自动公开来源 · ${report.institution}`,
+      url: report.sourceUrl,
+      providedInstitution: report.institution,
+      addedAt: publicReports?.meta.updatedAt ?? report.publishedDate,
+    }));
+    const seen = new Set(demoReports.map((report) => `${report.title.trim().toLowerCase()}|${report.publishedDate ?? ""}`));
+    return [...autoReports.filter((report) => !seen.has(`${report.title.trim().toLowerCase()}|${report.publishedDate ?? ""}`)), ...demoReports];
+  }, [bundle, publicReports]);
 
   const [reports, setReports] = useState<LibraryReport[]>(initialReports);
   const [query, setQuery] = useState("");
@@ -866,7 +891,7 @@ export default function ReportsView({ bundle }: { bundle: DemoReportBundle }) {
                   <span className={`side-pill side-${sideInfo.side.toLowerCase()}`}>{sideInfo.side}</span>
                   <span className="report-date-mini">{displayDate(report.publishedDate)} · {report.reportType}</span>
                   <span className={`report-source-pill source-${report.sourceKind}`}>
-                    {report.sourceKind === "demo" ? "Demo PDF" : report.sourceKind === "upload" ? "本次上传" : "API"}
+                    {report.sourceKind === "demo" ? "Demo PDF" : report.sourceKind === "upload" ? "本次上传" : report.sourceLabel.startsWith("自动公开来源") ? "自动更新" : "API"}
                   </span>
                 </div>
               </div>

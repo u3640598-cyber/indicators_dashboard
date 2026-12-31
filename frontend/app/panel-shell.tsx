@@ -15,6 +15,7 @@ import HsiLiveDashboard from "./live-dashboard-view";
 import type { DataReachBundle } from "./data-reach-types";
 import VersionControl from "./version-control";
 import type { VersionBundle } from "./version-types";
+import type { PublicReportsBundle } from "./public-reports-types";
 
 type TopSection = "indicators" | "perspectives";
 type IndicatorsTab = "indices" | "ticker";
@@ -99,9 +100,10 @@ export type PanelShellProps = {
   reports: DemoReportBundle;
   dataReach: DataReachBundle;
   versions: VersionBundle;
+  publicReports: PublicReportsBundle;
 };
 
-export default function PanelShell({ spx, ticker, social, reports, dataReach, versions }: PanelShellProps) {
+export default function PanelShell({ spx, ticker, social, reports, dataReach, versions, publicReports }: PanelShellProps) {
   const [route, setRoute] = useState<PanelRoute>(DEFAULT_ROUTE);
   const [ready, setReady] = useState(false);
   const [socialData, setSocialData] = useState<SocialDataState>(() => ({
@@ -271,7 +273,7 @@ export default function PanelShell({ spx, ticker, social, reports, dataReach, ve
           <AssetDashboard profile={ticker.profile} records={ticker.records} indicators={ticker.indicators} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
         )}
         {route.top === "perspectives" && route.perspectivesTab === "social" && <SocialView snapshot={social} data={socialData} onDataChange={setSocialData} focusPostId={route.focusPostId} />}
-        {route.top === "perspectives" && route.perspectivesTab === "reports" && <ReportsView bundle={reports} />}
+        {route.top === "perspectives" && route.perspectivesTab === "reports" && <ReportsView bundle={reports} publicReports={publicReports} />}
       </div>
     </div>
   );
