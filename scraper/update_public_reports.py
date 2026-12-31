@@ -9,6 +9,13 @@ Fixed public sources only (no paid/licensed research API is bypassed):
   * J.P. Morgan Asset Management The Weekly Brief (official EMEA weekly PDF)
   * Goldman Sachs Asset Management Weekly Market Monitor (official page -> PDF)
   * Nomura International Wealth Management Vantage Point Weekly Investment Guide
+  * First Trust Monday Morning Outlook (listing -> official PDF)
+  * Wells Fargo Investment Institute Investment Strategy (weekly page -> PDF)
+  * TD Economics Weekly Bottom Line (weekly page -> PDF)
+  * Scotiabank Economics Global Week Ahead (listing -> article -> PDF)
+  * Amundi Weekly Market Directions (official listing -> HTML article)
+  * HSBC Asset Management Investment Weekly (HK listing -> HTML article)
+  * Edward Jones Weekly Market Update / Weekly market wrap (rolling HTML page)
   * Brookfield Investment Outlook (official page -> PDF; skipped when it is
     already bundled unchanged in the demo report library)
 
@@ -60,8 +67,23 @@ JPM_WEEKLY_BRIEF_PDF = "https://am.jpmorgan.com/content/dam/jpm-am-aem/emea/regi
 JPM_WEEKLY_BRIEF_PAGE = "https://am.jpmorgan.com/wr/en/asset-management/institutional/insights/market-insights/market-updates/the-weekly-brief/"
 GS_MARKET_MONITOR_PAGE = "https://am.gs.com/en-hk/advisors/insights/article/market-monitor-weekly"
 NOMURA_WIT_BASE = "https://www.nomuranow.com/portal/site/nnextranet/en/IWM/resources/files/cio-corner/Weekly-Investment-Themes/"
+FIRST_TRUST_LIST = "https://www.ftportfolios.com/commentary/economic_research/mmo/all"
+WELLS_FARGO_PAGE = "https://www.wellsfargoadvisors.com/research-analysis/strategy/weekly.htm"
+WELLS_FARGO_ORIGIN = "https://www.wellsfargoadvisors.com"
+TD_WEEKLY_PAGE = "https://economics.td.com/ca-weekly-bottom-line"
+TD_ORIGIN = "https://economics.td.com"
+SCOTIA_LIST = "https://www.scotiabank.com/ca/en/about/economics/economics-publications.global-week-ahead.html"
+SCOTIA_ORIGIN = "https://www.scotiabank.com"
+AMUNDI_WMD_LIST = "https://www.amundi.com/globaldistributor/topics/weekly-market-directions"
+AMUNDI_ORIGIN = "https://www.amundi.com"
+HSBC_AM_LIST = "https://www.assetmanagement.hsbc.com.hk/en/institutional-investor/news-and-insights"
+HSBC_AM_ORIGIN = "https://www.assetmanagement.hsbc.com.hk"
+EDWARD_JONES_PAGE = "https://www.edwardjones.com/us-en/market-news-insights/stock-market-news/stock-market-weekly-update"
 
-AUTO_LIMITS = {"BlackRock": 3, "Apollo": 2, "Brookfield": 1, "MS": 2, "BofA": 2, "JPM": 2, "GS": 2, "Nomura": 2}
+AUTO_LIMITS = {
+    "BlackRock": 3, "Apollo": 2, "Brookfield": 1, "MS": 2, "BofA": 2, "JPM": 2, "GS": 2, "Nomura": 2,
+    "First Trust": 2, "Wells Fargo": 2, "TD": 2, "Scotiabank": 2, "Amundi": 2, "HSBC": 2, "Edward Jones": 2,
+}
 
 
 def get(url: str, timeout: int = 40) -> requests.Response:
@@ -666,6 +688,316 @@ def update_nomura_vantage(public_bundle: dict) -> tuple[bool, str]:
     return False, "Nomura: no accessible Vantage Point PDF found in recent Tuesdays"
 
 
+def meta_content(soup: BeautifulSoup, *names: str) -> str:
+    for name in names:
+        node = soup.find("meta", attrs={"property": name}) or soup.find("meta", attrs={"name": name})
+        if node and node.get("content"):
+            return clean_space(str(node.get("content")))
+    return ""
+
+
+def add_buyside_or_sellside_pdf_report(
+    public_bundle: dict,
+    *,
+    institution: str,
+    title: str,
+    date_text: str,
+    filename: str,
+    pdf_url: str,
+    source_url: str,
+    side: str,
+    department: str,
+    report_type: str,
+    max_pages: int = 3,
+) -> tuple[bool, str]:
+    report_id = f"auto-{institution.lower().replace(' ', '-')}-{filename.rsplit('.', 1)[0].rsplit('-', 1)[-1]}"
+    # Use date for stable ids even if upstream filenames are not date-normalized.
+    prefix = {
+        "First Trust": "first-trust-monday-morning-outlook",
+        "Wells Fargo": "wells-fargo-investment-strategy",
+        "TD": "td-weekly-bottom-line",
+        "Scotiabank": "scotiabank-global-week-ahead",
+    }.get(institution, institution.lower().replace(" ", "-"))
+    report_id = f"auto-{prefix}-{date_text}"
+    reports = list(public_bundle.get("reports", []))
+    if any(report.get("id") == report_id for report in reports):
+        return False, f"{institution}: already have {title} ({date_text})"
+    response = get(pdf_url, timeout=70)
+    raw_bytes = response.content
+    pdf_marker = raw_bytes.find(b"%PDF-")
+    if pdf_marker > 0:
+        # Some official Akamai endpoints return a multipart wrapper around the PDF.
+        raw_bytes = raw_bytes[pdf_marker:]
+    if not raw_bytes.startswith(b"%PDF-"):
+        return False, f"{institution}: official PDF endpoint returned non-PDF"
+    pages, page_count = pdf_text_from_bytes(raw_bytes, max_pages=max_pages)
+    local_name = f"{prefix}-{date_text}.pdf"
+    AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    (AUTO_PUBLIC_DIR / local_name).write_bytes(raw_bytes)
+    text = "\n".join(pages)
+    if institution not in text:
+        text = f"{institution} — {title}\n" + text
+    reports.append({
+        "id": report_id,
+        "institution": institution,
+        "title": title,
+        "publishedDate": date_text,
+        "pages": page_count,
+        "reportType": report_type,
+        "fileName": Path(pdf_url).name,
+        "publicPdf": f"auto-reports/{local_name}",
+        "sourceUrl": source_url,
+        "side": side,
+        "department": department,
+        "text": text[:16000],
+        "source": "auto-agent",
+    })
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
+    return True, f"{institution}: added {title} {date_text}"
+
+
+def update_first_trust(public_bundle: dict) -> tuple[bool, str]:
+    soup = BeautifulSoup(get(FIRST_TRUST_LIST).text, "html.parser")
+    candidates = []
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"]
+        match = re.search(r"/Commentary/EconomicResearch/(\d{4})/(\d{1,2})/(\d{1,2})/([^/?#]+)", href, re.I)
+        if match:
+            day = f"{match.group(1)}-{int(match.group(2)):02d}-{int(match.group(3)):02d}"
+            candidates.append((day, clean_space(anchor.get_text(" ", strip=True)), urljoin("https://www.ftportfolios.com", href)))
+    if not candidates:
+        return False, "First Trust: no Monday Morning Outlook links found"
+    day, title, article_url = max(candidates, key=lambda item: item[0])
+    return add_buyside_or_sellside_pdf_report(
+        public_bundle,
+        institution="First Trust",
+        title=title or "Monday Morning Outlook",
+        date_text=day,
+        filename="first-trust-mmo.pdf",
+        pdf_url=article_url,
+        source_url=article_url,
+        side="Sellside",
+        department="First Trust Advisors · Economic Research (Monday Morning Outlook)",
+        report_type="Monday Morning Outlook",
+    )
+
+
+def update_wells_fargo(public_bundle: dict) -> tuple[bool, str]:
+    page = get(WELLS_FARGO_PAGE).text
+    match = re.search(r"""https?://[^"'\s<>]+/investment_strategy/[^"'\s<>]+\.pdf""", page, re.I)
+    if not match:
+        match = re.search(r"""["'](/[^"'\s<>]+/investment_strategy/[^"'\s<>]+\.pdf)["']""", page, re.I)
+    if not match:
+        return False, "Wells Fargo: no weekly Investment Strategy PDF link found"
+    pdf_url = html.unescape(match.group(1) if match.lastindex else match.group(0))
+    if pdf_url.startswith("/"):
+        pdf_url = WELLS_FARGO_ORIGIN + pdf_url
+    filename_match = re.search(r"globalinvestmentstrategy(\d{2})(\d{2})(\d{2})\.pdf", pdf_url, re.I)
+    response = get(pdf_url, timeout=70)
+    pages, _ = pdf_text_from_bytes(response.content, max_pages=2)
+    flat = clean_space(" ".join(pages))
+    date_match = re.search(r"((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+20\d\d)", flat)
+    date_text = parse_month_date(date_match.group(1)) if date_match else (f"20{filename_match.group(3)}-{filename_match.group(1)}-{filename_match.group(2)}" if filename_match else pdf_metadata_date(response.content))
+    if not date_text:
+        return False, "Wells Fargo: cannot determine weekly issue date"
+    return add_buyside_or_sellside_pdf_report(
+        public_bundle,
+        institution="Wells Fargo",
+        title="Investment Strategy",
+        date_text=date_text,
+        filename="wells-fargo-investment-strategy.pdf",
+        pdf_url=pdf_url,
+        source_url=WELLS_FARGO_PAGE,
+        side="Sellside",
+        department="Wells Fargo Investment Institute · Global Investment Strategy",
+        report_type="Investment Strategy",
+    )
+
+
+def update_td_economics(public_bundle: dict) -> tuple[bool, str]:
+    page = get(TD_WEEKLY_PAGE).text
+    match = re.search(r"""["'](?P<path>/domains/economics\.td\.com/documents/reports/bottom-line/BottomLine_(?P<date>\d{8})\.pdf)["']""", page, re.I)
+    if not match:
+        return False, "TD Economics: no Weekly Bottom Line PDF link found"
+    raw_date = match.group("date")
+    date_text = f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}"
+    pdf_url = TD_ORIGIN + match.group("path")
+    return add_buyside_or_sellside_pdf_report(
+        public_bundle,
+        institution="TD",
+        title="The Weekly Bottom Line",
+        date_text=date_text,
+        filename="td-weekly-bottom-line.pdf",
+        pdf_url=pdf_url,
+        source_url=TD_WEEKLY_PAGE,
+        side="Sellside",
+        department="TD Economics · The Weekly Bottom Line",
+        report_type="Weekly Economic Commentary",
+    )
+
+
+def update_scotiabank(public_bundle: dict) -> tuple[bool, str]:
+    soup = BeautifulSoup(get(SCOTIA_LIST).text, "html.parser")
+    latest = None
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"]
+        if "post.other-publications.global-week-ahead" not in href.lower():
+            continue
+        title = clean_space(anchor.get_text(" ", strip=True))
+        if len(title) > 10:
+            latest = (title, urljoin(SCOTIA_ORIGIN, href))
+            break
+    if not latest:
+        return False, "Scotiabank: no Global Week Ahead article found"
+    title, article_url = latest
+    article_html = get(article_url).text
+    pdf_match = re.search(r"""(?:https?://[^"'\s<>]+|/[^"'\s<>]+)/globalweekahead(\d{8})\.pdf""", article_html, re.I)
+    if not pdf_match:
+        return False, "Scotiabank: no Global Week Ahead PDF link found"
+    pdf_url = urljoin(SCOTIA_ORIGIN, pdf_match.group(0))
+    raw_date = pdf_match.group(1)
+    date_text = f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}"
+    return add_buyside_or_sellside_pdf_report(
+        public_bundle,
+        institution="Scotiabank",
+        title=title,
+        date_text=date_text,
+        filename="scotiabank-global-week-ahead.pdf",
+        pdf_url=pdf_url,
+        source_url=article_url,
+        side="Sellside",
+        department="Scotiabank Economics · Global Week Ahead",
+        report_type="Global Week Ahead",
+    )
+
+
+def add_text_article_report(
+    public_bundle: dict,
+    *,
+    institution: str,
+    title: str,
+    date_text: str,
+    source_url: str,
+    side: str,
+    department: str,
+    report_type: str,
+    text: str,
+    prefix: str,
+    max_len: int = 14000,
+) -> bool:
+    report_id = f"auto-{prefix}-{date_text}"
+    reports = list(public_bundle.get("reports", []))
+    if any(report.get("id") == report_id for report in reports):
+        return False
+    if len(text) < 80:
+        raise ValueError(f"article body too short ({len(text)} chars)")
+    reports.append({
+        "id": report_id,
+        "institution": institution,
+        "title": title,
+        "publishedDate": date_text,
+        "pages": None,
+        "reportType": report_type,
+        "fileName": None,
+        "publicPdf": None,
+        "sourceUrl": source_url,
+        "side": side,
+        "department": department,
+        "text": text[:max_len],
+        "source": "auto-agent",
+    })
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
+    return True
+
+
+def update_amundi(public_bundle: dict) -> tuple[bool, str]:
+    soup = BeautifulSoup(get(AMUNDI_WMD_LIST).text, "html.parser")
+    target = None
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"]
+        text = clean_space(anchor.get_text(" ", strip=True))
+        if "/article/" not in href or "Weekly Market Directions" not in text:
+            continue
+        date_match = re.search(r"(\d{1,2})/(\d{1,2})/(20\d\d)", text)
+        if date_match:
+            day = f"{date_match.group(3)}-{date_match.group(2).zfill(2)}-{date_match.group(1).zfill(2)}"
+            target = (day, urljoin(AMUNDI_ORIGIN, href))
+            break
+    if not target:
+        return False, "Amundi: no Weekly Market Directions article found"
+    date_text, article_url = target
+    soup = BeautifulSoup(get(article_url).text, "html.parser")
+    title = meta_content(soup, "og:title") or "Weekly Market Directions"
+    main = soup.select_one("main") or soup.select_one("article")
+    body = clean_space(main.get_text(" ", strip=True)) if main else clean_space(soup.get_text(" ", strip=True))
+    added = add_text_article_report(
+        public_bundle, institution="Amundi", title=title, date_text=date_text, source_url=article_url,
+        side="Buyside", department="Amundi Investment Institute · Weekly Market Directions",
+        report_type="Weekly Market Directions", text=body, prefix="amundi-weekly-market-directions",
+    )
+    return (True, f"Amundi: added Weekly Market Directions {date_text}") if added else (False, f"Amundi: already have {date_text}")
+
+
+def update_hsbc_am(public_bundle: dict) -> tuple[bool, str]:
+    soup = BeautifulSoup(get(HSBC_AM_LIST).text, "html.parser")
+    target = None
+    for anchor in soup.find_all("a", href=True):
+        href = anchor["href"]
+        if "investment-weekly-" not in href.lower():
+            continue
+        target = urljoin(HSBC_AM_ORIGIN, href)
+        break
+    if not target:
+        return False, "HSBC AM: no Investment Weekly article found"
+    slug_match = re.search(r"investment-weekly-(\d{1,2})-([a-z]+)-(20\d\d)", target, re.I)
+    date_text = None
+    if slug_match:
+        try:
+            date_text = datetime.strptime(f"{slug_match.group(1)} {slug_match.group(2)} {slug_match.group(3)}", "%d %B %Y").date().isoformat()
+        except ValueError:
+            date_text = None
+    article = BeautifulSoup(get(target).text, "html.parser")
+    title = meta_content(article, "description", "og:description") or meta_content(article, "og:title") or "Investment Weekly"
+    if not date_text:
+        return False, "HSBC AM: cannot parse article date"
+    paragraphs = []
+    skip_phrases = ("we take your security very seriously", "if you are seeing this message", "older, unsupported browser", "share this")
+    for raw in (article.select("main p") or article.find_all("p")):
+        paragraph = clean_space(raw.get_text(" ", strip=True))
+        lower = paragraph.lower()
+        if len(paragraph) < 55 or any(phrase in lower for phrase in skip_phrases):
+            continue
+        if paragraph not in paragraphs:
+            paragraphs.append(paragraph)
+    body = "\n".join(paragraphs)
+    body = f"HSBC Asset Management — Investment Weekly\n{title}\n{date_text}\n{body}"
+    added = add_text_article_report(
+        public_bundle, institution="HSBC", title=title, date_text=date_text, source_url=target,
+        side="Buyside", department="HSBC Asset Management · Investment Weekly (Hong Kong)",
+        report_type="Investment Weekly", text=body, prefix="hsbc-investment-weekly",
+    )
+    return (True, f"HSBC AM: added Investment Weekly {date_text}") if added else (False, f"HSBC AM: already have {date_text}")
+
+
+def update_edward_jones(public_bundle: dict) -> tuple[bool, str]:
+    html_text = get(EDWARD_JONES_PAGE).text
+    date_match = re.search(r'"dateModified"\s*:\s*"(20\d\d-\d\d-\d\d)', html_text)
+    if not date_match:
+        return False, "Edward Jones: no dateModified found"
+    date_text = date_match.group(1)
+    soup = BeautifulSoup(html_text, "html.parser")
+    title = meta_content(soup, "og:title") or "Weekly market wrap"
+    main = soup.select_one("main") or soup.select_one("article")
+    body = clean_space(main.get_text(" ", strip=True)) if main else ""
+    body = f"Edward Jones — Weekly Market Update\n{title}\n{date_text}\n{body}"
+    added = add_text_article_report(
+        public_bundle, institution="Edward Jones", title=title, date_text=date_text, source_url=EDWARD_JONES_PAGE,
+        side="Sellside", department="Edward Jones · Weekly Market Update",
+        report_type="Weekly Market Update", text=body, prefix="edward-jones-weekly-market-update",
+    )
+    return (True, f"Edward Jones: added Weekly Market Update {date_text}") if added else (False, f"Edward Jones: already have {date_text}")
+
+
 def main() -> int:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
@@ -684,6 +1016,13 @@ def main() -> int:
         ("JPM", lambda: update_jpm_weekly_brief(public_bundle)),
         ("GS", lambda: update_goldman_gsam(public_bundle)),
         ("Nomura", lambda: update_nomura_vantage(public_bundle)),
+        ("First Trust", lambda: update_first_trust(public_bundle)),
+        ("Wells Fargo", lambda: update_wells_fargo(public_bundle)),
+        ("TD", lambda: update_td_economics(public_bundle)),
+        ("Scotiabank", lambda: update_scotiabank(public_bundle)),
+        ("Amundi", lambda: update_amundi(public_bundle)),
+        ("HSBC", lambda: update_hsbc_am(public_bundle)),
+        ("Edward Jones", lambda: update_edward_jones(public_bundle)),
         ("Brookfield", lambda: update_brookfield(public_bundle)),
     ):
         try:

@@ -36,7 +36,7 @@ jobs:
       - name: Install public-source report agent dependencies
         run: python -m pip install --upgrade pip requests beautifulsoup4 pymupdf
 
-      - name: Refresh fixed public sources (FactSet / BlackRock / Apollo / MS / BofA / JPM / GS / Nomura / Brookfield)
+      - name: Refresh fixed public weekly sources
         id: agent
         continue-on-error: true
         env:
