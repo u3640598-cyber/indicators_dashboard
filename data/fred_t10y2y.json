@@ -8,12 +8,12 @@
   "definition": "10-Year minus 2-Year Treasury constant maturity par yield, in percentage points; negative values indicate an inverted yield curve",
   "units": "percentage points",
   "frequency": "Daily (U.S. business days)",
-  "updated_at": "2026-12-30T16:38:35+08:00",
-  "data_as_of": "2026-12-29",
-  "count": 6750,
+  "updated_at": "2026-12-31T11:28:36+08:00",
+  "data_as_of": "2026-12-30",
+  "count": 6751,
   "date_range": [
    "2000-01-03",
-   "2026-12-29"
+   "2026-12-30"
   ],
   "note": "Computed from official U.S. Treasury Daily Treasury Par Yield Curve Rates because FRED Graph CSV timed out from the build environment; FRED T10Y2Y is based on the same Treasury constant-maturity yields."
  },
@@ -27017,6 +27017,10 @@
   {
    "Date": "2026-12-29",
    "Spread": 0.22
+  },
+  {
+   "Date": "2026-12-30",
+   "Spread": 0.23
   }
  ]
 }

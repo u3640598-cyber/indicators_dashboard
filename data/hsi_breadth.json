@@ -3,22 +3,15 @@
   "source": "F10 市場寬度指數 (HSI Market Breadth Index)",
   "source_url": "https://f10.org/index/hsi/",
   "definition": "% of HSI constituents closing above 20/50/200-day WMA",
-  "scraped_at": "2026-12-29T09:36:13.925675+00:00",
-  "data_as_of": "2026-12-29",
+  "scraped_at": "2026-12-31T03:28:32.772759+00:00",
+  "data_as_of": "2026-12-30",
   "count": 365,
   "date_range": [
-   "2025-07-10",
-   "2026-12-29"
+   "2025-07-11",
+   "2026-12-30"
   ]
  },
  "data": [
-  {
-   "Date": "2025-07-10",
-   "Breadth20": 61.05,
-   "Breadth50": 75.79,
-   "Breadth200": 86.32,
-   "Close": 24028.37
-  },
   {
    "Date": "2025-07-11",
    "Breadth20": 62.11,
@@ -2565,7 +2558,14 @@
    "Breadth20": 66.32,
    "Breadth50": 51.58,
    "Breadth200": 42.11,
-   "Close": 22488.0
+   "Close": 22496.09
+  },
+  {
+   "Date": "2026-12-30",
+   "Breadth20": 76.84,
+   "Breadth50": 58.95,
+   "Breadth200": 43.16,
+   "Close": 22716.08
   }
  ]
 }
