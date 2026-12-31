@@ -4,6 +4,9 @@ Fixed public sources only (no paid/licensed research API is bypassed):
   * FactSet Earnings Insight weekly PDF (official public PDF path)
   * BlackRock Investment Institute weekly commentary (official page -> PDF)
   * Apollo Chief Economist / The Daily Spark (official listing -> latest article)
+  * Morgan Stanley Wealth Management GIC Weekly (official stable gic-weekly.pdf)
+  * Bank of America Private Bank CIO Capital Market Outlook (official weekly page -> PDF)
+  * J.P. Morgan Asset Management The Weekly Brief (official EMEA weekly PDF)
   * Brookfield Investment Outlook (official page -> PDF; skipped when it is
     already bundled unchanged in the demo report library)
 
@@ -48,6 +51,13 @@ FACTSET_PAGE = "https://insight.factset.com/topic/earnings"
 BLACKROCK_PAGE = "https://www.blackrock.com/corporate/insights/blackrock-investment-institute/global-weekly-commentary"
 APOLLO_LISTING = "https://www.apollo.com/wealth/insights-news/insights/daily-spark"
 BROOKFIELD_PAGE = "https://www.brookfield.com/2027-investment-outlook"
+MS_GIC_PDF = "https://www.morganstanley.com/pub/content/dam/mscampaign/wealth-management/wmir-assets/gic-weekly.pdf"
+BOFA_MARKET_UPDATES = "https://www.privatebank.bankofamerica.com/articles/market-update.html"
+BOFA_ORIGIN = "https://www.privatebank.bankofamerica.com"
+JPM_WEEKLY_BRIEF_PDF = "https://am.jpmorgan.com/content/dam/jpm-am-aem/emea/regional/en/insights/market-insights/the-weekly-brief/mi-weekly-market-brief-en.pdf"
+JPM_WEEKLY_BRIEF_PAGE = "https://am.jpmorgan.com/wr/en/asset-management/institutional/insights/market-insights/market-updates/the-weekly-brief/"
+
+AUTO_LIMITS = {"BlackRock": 3, "Apollo": 2, "Brookfield": 1, "MS": 2, "BofA": 2, "JPM": 2}
 
 
 def get(url: str, timeout: int = 40) -> requests.Response:
@@ -67,6 +77,26 @@ def pdf_text_from_bytes(payload: bytes, max_pages: int = 3) -> tuple[list[str], 
         return pages, len(document)
     finally:
         document.close()
+
+
+def pdf_metadata_date(payload: bytes) -> str | None:
+    document = fitz.open(stream=payload, filetype="pdf")
+    try:
+        created = str((document.metadata or {}).get("creationDate") or "")
+        match = re.search(r"D:(\d{4})(\d{2})(\d{2})", created)
+        return f"{match.group(1)}-{match.group(2)}-{match.group(3)}" if match else None
+    finally:
+        document.close()
+
+
+def parse_month_date(value: str) -> str | None:
+    value = clean_space(value)
+    for fmt in ("%B %d, %Y", "%b %d, %Y"):
+        try:
+            return datetime.strptime(value, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return None
 
 
 def title_case_slug(slug: str) -> str:
@@ -253,7 +283,7 @@ def update_blackrock(public_bundle: dict) -> tuple[bool, str]:
         "text": text[:14000],
         "source": "auto-agent",
     })
-    public_bundle["reports"] = cap_auto_reports(reports, {"BlackRock": 3, "Apollo": 2, "Brookfield": 1})
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
     return True, f"BlackRock: added weekly commentary {date_text}"
 
 
@@ -347,7 +377,7 @@ def update_apollo(public_bundle: dict) -> tuple[bool, str]:
         added += 1
     if added == 0:
         return False, "Apollo: already latest Daily Spark"
-    public_bundle["reports"] = cap_auto_reports(reports, {"BlackRock": 3, "Apollo": 2, "Brookfield": 1})
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
     return True, f"Apollo: added {added} latest Daily Spark article(s)"
 
 
@@ -397,8 +427,142 @@ def update_brookfield(public_bundle: dict) -> tuple[bool, str]:
         "sha256": digest,
         "source": "auto-agent",
     })
-    public_bundle["reports"] = cap_auto_reports(reports, {"BlackRock": 3, "Apollo": 2, "Brookfield": 1})
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
     return True, f"Brookfield: added updated official outlook ({len(response.content)} bytes)"
+
+
+def update_ms_gic(public_bundle: dict) -> tuple[bool, str]:
+    response = get(MS_GIC_PDF, timeout=60)
+    if not response.content.startswith(b"%PDF-"):
+        return False, "MS GIC Weekly: official PDF endpoint returned non-PDF"
+    pages, page_count = pdf_text_from_bytes(response.content, max_pages=3)
+    first_flat = clean_space(pages[0] if pages else "")
+    date_match = re.search(r"Global Investment Committee\s*\|\s*((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+20\d\d)", first_flat)
+    date_text = parse_month_date(date_match.group(1)) if date_match else pdf_metadata_date(response.content)
+    if not date_text:
+        return False, "MS GIC Weekly: cannot determine issue date"
+    report_id = f"auto-ms-gic-weekly-{date_text}"
+    reports = list(public_bundle.get("reports", []))
+    if any(report.get("id") == report_id for report in reports):
+        return False, f"MS GIC Weekly: already have {date_text}"
+    local_name = f"morgan-stanley-gic-weekly-{date_text}.pdf"
+    AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    (AUTO_PUBLIC_DIR / local_name).write_bytes(response.content)
+    text = "\n".join(pages)
+    if "Morgan Stanley" not in text:
+        text = "Morgan Stanley Wealth Management — Global Investment Committee\n" + text
+    reports.append({
+        "id": report_id,
+        "institution": "MS",
+        "title": "The GIC Weekly",
+        "publishedDate": date_text,
+        "pages": page_count,
+        "reportType": "Weekly Commentary",
+        "fileName": local_name,
+        "publicPdf": f"auto-reports/{local_name}",
+        "sourceUrl": MS_GIC_PDF,
+        "side": "Sellside",
+        "department": "Morgan Stanley Wealth Management · Global Investment Committee (GIC Weekly)",
+        "text": text[:14000],
+        "source": "auto-agent",
+    })
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
+    return True, f"MS: added GIC Weekly {date_text}"
+
+
+def update_bofa_cmo(public_bundle: dict) -> tuple[bool, str]:
+    listing = BeautifulSoup(get(BOFA_MARKET_UPDATES).text, "html.parser")
+    hrefs: list[str] = []
+    for anchor in listing.find_all("a", href=True):
+        href = urljoin(BOFA_MARKET_UPDATES, anchor["href"])
+        if "capital-market-outlook" in href.lower() and href not in hrefs:
+            hrefs.append(href)
+    reports = list(public_bundle.get("reports", []))
+    existing_ids = {report.get("id") for report in reports}
+    for href in hrefs[:4]:
+        try:
+            article_response = get(href, timeout=40)
+        except requests.RequestException:
+            continue
+        article = BeautifulSoup(article_response.text, "html.parser")
+        description = article.find("meta", attrs={"name": "description"})
+        date_text = parse_month_date(description.get("content", "")) if description else None
+        pdf_anchor = next((node for node in article.find_all("a", href=True) if ".pdf" in node["href"].lower()), None)
+        if pdf_anchor is None:
+            continue
+        pdf_url = urljoin(BOFA_ORIGIN, pdf_anchor["href"])
+        pdf_response = get(pdf_url, timeout=60)
+        if not pdf_response.content.startswith(b"%PDF-"):
+            continue
+        pages, page_count = pdf_text_from_bytes(pdf_response.content, max_pages=3)
+        first_flat = clean_space(pages[0] if pages else "")
+        if not date_text:
+            match = re.search(r"((?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2},\s+20\d\d)", first_flat)
+            date_text = parse_month_date(match.group(1)) if match else pdf_metadata_date(pdf_response.content)
+        if not date_text:
+            continue
+        report_id = f"auto-bofa-capital-market-outlook-{date_text}"
+        if report_id in existing_ids:
+            return False, f"BofA: already latest Capital Market Outlook ({date_text})"
+        local_name = f"bofa-capital-market-outlook-{date_text}.pdf"
+        AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+        (AUTO_PUBLIC_DIR / local_name).write_bytes(pdf_response.content)
+        text = "\n".join(pages)
+        if "Bank of America" not in text:
+            text = "Bank of America Private Bank — Chief Investment Office\n" + text
+        reports.append({
+            "id": report_id,
+            "institution": "BofA",
+            "title": "Capital Market Outlook",
+            "publishedDate": date_text,
+            "pages": page_count,
+            "reportType": "Weekly Commentary",
+            "fileName": Path(pdf_url).name,
+            "publicPdf": f"auto-reports/{local_name}",
+            "sourceUrl": href,
+            "side": "Sellside",
+            "department": "Bank of America Private Bank · Chief Investment Office (Capital Market Outlook)",
+            "text": text[:14000],
+            "source": "auto-agent",
+        })
+        public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
+        return True, f"BofA: added Capital Market Outlook {date_text}"
+    return False, "BofA: no accessible Capital Market Outlook PDF found"
+
+
+def update_jpm_weekly_brief(public_bundle: dict) -> tuple[bool, str]:
+    response = get(JPM_WEEKLY_BRIEF_PDF, timeout=60)
+    if not response.content.startswith(b"%PDF-"):
+        return False, "JPM Weekly Brief: official PDF endpoint returned non-PDF"
+    pages, page_count = pdf_text_from_bytes(response.content, max_pages=3)
+    date_text = pdf_metadata_date(response.content) or datetime.now(timezone.utc).date().isoformat()
+    report_id = f"auto-jpm-weekly-brief-{date_text}"
+    reports = list(public_bundle.get("reports", []))
+    if any(report.get("id") == report_id for report in reports):
+        return False, f"JPM Weekly Brief: already have {date_text}"
+    local_name = f"jpm-weekly-brief-{date_text}.pdf"
+    AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    (AUTO_PUBLIC_DIR / local_name).write_bytes(response.content)
+    text = "\n".join(pages)
+    if "J.P. Morgan" not in text:
+        text = "J.P. Morgan Asset Management — Market Insights\nThe Weekly Brief\n" + text
+    reports.append({
+        "id": report_id,
+        "institution": "JPM",
+        "title": "The Weekly Brief",
+        "publishedDate": date_text,
+        "pages": page_count,
+        "reportType": "Weekly Commentary",
+        "fileName": "mi-weekly-market-brief-en.pdf",
+        "publicPdf": f"auto-reports/{local_name}",
+        "sourceUrl": JPM_WEEKLY_BRIEF_PAGE,
+        "side": "Buyside",
+        "department": "J.P. Morgan Asset Management · Market Insights (The Weekly Brief)",
+        "text": text[:14000],
+        "source": "auto-agent",
+    })
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
+    return True, f"JPM: added The Weekly Brief {date_text}"
 
 
 def main() -> int:
@@ -414,6 +578,9 @@ def main() -> int:
         ("FactSet", lambda: update_factset(data_reach)),
         ("BlackRock", lambda: update_blackrock(public_bundle)),
         ("Apollo", lambda: update_apollo(public_bundle)),
+        ("MS", lambda: update_ms_gic(public_bundle)),
+        ("BofA", lambda: update_bofa_cmo(public_bundle)),
+        ("JPM", lambda: update_jpm_weekly_brief(public_bundle)),
         ("Brookfield", lambda: update_brookfield(public_bundle)),
     ):
         try:
@@ -421,7 +588,7 @@ def main() -> int:
             results.append((name, changed, message))
         except Exception as error:  # keep other public sources moving if one changes its page
             results.append((name, False, f"{name}: FAILED — {type(error).__name__}: {error}"))
-    kept = cap_auto_reports(public_bundle.get("reports", []), {"BlackRock": 3, "Apollo": 2, "Brookfield": 1})
+    kept = cap_auto_reports(public_bundle.get("reports", []), AUTO_LIMITS)
     public_bundle["reports"] = kept
     public_bundle["meta"]["count"] = len(kept)
     if any(changed for _, changed, _ in results) or not public_bundle["meta"].get("updatedAt"):

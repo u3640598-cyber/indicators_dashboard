@@ -1,8 +1,22 @@
 {
-  "current": "v1.1.0",
+  "current": "v1.2.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.2.0",
+      "name": "Global Weekly Expansion",
+      "releasedAt": "2026-12-31",
+      "summary": "扩展 GitHub Actions 公开来源批量智能体：新增 Morgan Stanley GIC Weekly、Bank of America Private Bank Capital Market Outlook、J.P. Morgan Asset Management The Weekly Brief；当前共 6 份自动更新报告（另有 9 份 Demo）。v1.0.0 / v1.1.0 保持不动。",
+      "highlights": [
+        "新增固定公开来源：Morgan Stanley Wealth Management GIC Weekly（官方稳定 gic-weekly.pdf，最新 2026-12-21，14 页）。",
+        "新增固定公开来源：Bank of America Private Bank Chief Investment Office — Capital Market Outlook（官方周度页面解析最新 PDF，最新 2026-12-14，8 页）。",
+        "新增固定公开来源：J.P. Morgan Asset Management — The Weekly Brief（官方 EMEA 公开 PDF，最新 2026-12-20，2 页）。",
+        "Report View 自动更新报告扩展至 6 份：BlackRock Weekly、Apollo Daily Spark ×2、MS GIC Weekly、BofA CMO、JPM Weekly Brief；全部可在页内查看 PDF 或文本摘要。",
+        "Point72 暂无公开的常规 weekly commentary；其 Market Intelligence / Global Economist 内容为内部专有研究，公开渠道只有零散 blog/访谈。",
+        "v1.0.0 与 v1.1.0 的 git tag/release 保持不变；当前版本 v1.2.0。"
+      ]
+    },
     {
       "version": "v1.1.0",
       "name": "Autonomous Public Feed",
