@@ -12,6 +12,7 @@ import type { SocialSnapshot } from "./social/social-types";
 import ReportsView from "./reports/reports-view";
 import type { DemoReportBundle } from "./reports/reports-types";
 import HsiLiveDashboard from "./live-dashboard-view";
+import type { DataReachBundle } from "./data-reach-types";
 
 type TopSection = "indicators" | "perspectives";
 type IndicatorsTab = "indices" | "ticker";
@@ -94,9 +95,10 @@ export type PanelShellProps = {
   ticker: { profile: AssetProfile; records: AssetDailyRecord[]; indicators: AssetIndicatorRecord[] };
   social: SocialSnapshot;
   reports: DemoReportBundle;
+  dataReach: DataReachBundle;
 };
 
-export default function PanelShell({ spx, ticker, social, reports }: PanelShellProps) {
+export default function PanelShell({ spx, ticker, social, reports, dataReach }: PanelShellProps) {
   const [route, setRoute] = useState<PanelRoute>(DEFAULT_ROUTE);
   const [ready, setReady] = useState(false);
   const [socialData, setSocialData] = useState<SocialDataState>(() => ({
@@ -257,7 +259,7 @@ export default function PanelShell({ spx, ticker, social, reports }: PanelShellP
         {route.top === "indicators" && route.indicatorsTab === "indices" && (
           route.indexId === "hsi"
             ? <HsiLiveDashboard />
-            : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} fredSpread={spx.fredSpread} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
+            : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} fredSpread={spx.fredSpread} dataReach={dataReach} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
         )}
         {route.top === "indicators" && route.indicatorsTab === "ticker" && (
           <AssetDashboard profile={ticker.profile} records={ticker.records} indicators={ticker.indicators} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />

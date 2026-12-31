@@ -1,0 +1,234 @@
+{
+  "meta": {
+    "provider": "FactSet",
+    "index": "SPX",
+    "section": "Data Reach",
+    "updatedAt": "2026-12-18",
+    "count": 5,
+    "description": "FactSet Earnings Insight weekly reports used in the S&P 500 Data Reach (fundamentals) section."
+  },
+  "reports": [
+    {
+      "id": "factset-earnings-insight-2026-11-06",
+      "provider": "FactSet",
+      "title": "Earnings Insight",
+      "publishedDate": "2026-11-06",
+      "pages": 35,
+      "quarter": "Q3 2026",
+      "reportType": "Earnings Insight",
+      "fileName": "EarningsInsight_110626A.pdf",
+      "publicFile": "data-reach/factset-earnings-insight-2026-11-06.pdf",
+      "tags": [
+        "FactSet",
+        "Q3",
+        "EPS+31.4%",
+        "P/E 17.7x"
+      ],
+      "summary": {
+        "coreView": "Q3 2026 标普 500 盈利延续强劲：88% 成份股已公布，84% EPS 超预期、74% 营收超预期；blended EPS 同比增长 31.4%，高于 9 月 30 日估计的 29.1%，为连续第三个季度增速 >25%，营收同比增长 14.3%。本周主题关注估值回落：远期 12 个月 P/E 降至 17.7x，为 2023 年 11 月以来最低，低于 5 年均值 19.8x 与 10 年均值 19.1x。",
+        "points": [
+          "盈利增长：Q3 2026 blended EPS +31.4%，营收 +14.3%；分析师预期 Q4 EPS +28.4%、CY2026 +33.3%。",
+          "超预期质量：84% 公司 EPS 超预期，但加权惊喜幅度 +2.7%，低于 5 年均值 +7.5% 与 10 年均值 +8.0%。",
+          "估值：远期 12 个月 P/E 17.7x，低于 5 年 19.8x 与 10 年 19.1x，但高于 15 年 17.6x、20 年 16.5x。",
+          "行业与指引：11 个行业营收均同比增长，信息技术、能源、通信服务领涨；Q4 已有 43 家上修、32 家下修 EPS 指引。"
+        ]
+      },
+      "keyMetrics": [
+        {
+          "label": "Q3 EPS 增速",
+          "value": "+31.4%"
+        },
+        {
+          "label": "Q3 营收增速",
+          "value": "+14.3%"
+        },
+        {
+          "label": "EPS 超预期比例",
+          "value": "84%"
+        },
+        {
+          "label": "远期 P/E",
+          "value": "17.7x"
+        }
+      ]
+    },
+    {
+      "id": "factset-earnings-insight-2026-11-13",
+      "provider": "FactSet",
+      "title": "Earnings Insight",
+      "publishedDate": "2026-11-13",
+      "pages": 38,
+      "quarter": "Q3 2026",
+      "reportType": "Earnings Insight",
+      "fileName": "EarningsInsight_111326.pdf",
+      "publicFile": "data-reach/factset-earnings-insight-2026-11-13.pdf",
+      "tags": [
+        "FactSet",
+        "Q3",
+        "EPS+31.9%",
+        "P/E 18.3x"
+      ],
+      "summary": {
+        "coreView": "Q3 2026 标普 500 盈利增长保持强劲：91% 成份股已公布，84% EPS 超预期、74% 营收超预期；blended EPS 同比增长 31.9%，连续第三个季度 >25%。本周主题：市场对正向 EPS 惊喜的奖励高于历史平均，对负向惊喜的惩罚较轻；但整体盈利惊喜幅度仅 +3.1%，为 2022 年 Q4 以来最低，通信服务是唯一 EPS 负惊喜行业。远期 P/E 18.3x，低于 5 年 19.8x 与 10 年 19.1x。",
+        "points": [
+          "Q3 2026 blended EPS +31.9%；91% 已公布，84% EPS 超预期，74% 营收超预期。",
+          "盈利惊喜幅度：aggregate EPS 高于预期 3.1%，低于 5 年均值 7.5%，为 2022 Q4 以来最低。",
+          "行业：通信服务 EPS 负惊喜 -22.1%（Charter、Meta、Alphabet 为主要拖累）；其余行业多数为正惊喜。",
+          "市场反应与估值：正惊喜公司涨幅大于均值、负惊喜惩罚较轻；远期 P/E 18.3x（5 年 19.8x / 10 年 19.1x）；Q4 指引 45 家上修、33 家下修。"
+        ]
+      },
+      "keyMetrics": [
+        {
+          "label": "Q3 EPS 增速",
+          "value": "+31.9%"
+        },
+        {
+          "label": "EPS 超预期比例",
+          "value": "84%"
+        },
+        {
+          "label": "盈利惊喜幅度",
+          "value": "+3.1%"
+        },
+        {
+          "label": "远期 P/E",
+          "value": "18.3x"
+        }
+      ]
+    },
+    {
+      "id": "factset-earnings-insight-2026-11-20",
+      "provider": "FactSet",
+      "title": "Earnings Insight",
+      "publishedDate": "2026-11-20",
+      "pages": 30,
+      "quarter": "Q3 2026",
+      "reportType": "Earnings Insight",
+      "fileName": "EarningsInsight_112026.pdf",
+      "publicFile": "data-reach/factset-earnings-insight-2026-11-20.pdf",
+      "tags": [
+        "FactSet",
+        "Q3",
+        "EPS+32.9%",
+        "Mag 7 lag",
+        "P/E 17.1x"
+      ],
+      "summary": {
+        "coreView": "Q3 2026 标普 500 blended EPS 同比增长 32.9%，93% 成份股已公布，84% EPS 超预期、74% 营收超预期。本周主题：Mag 7 盈利表现落后——Q3 EPS 同比增长 27.0%，低于 9 月 30 日预期 33.6%，也低于其余 493 家公司的增速；7 家中仅 4 家 EPS 超预期，整体不及预期 4.9%。远期 P/E 17.1x（低于 5 年 19.8x / 10 年 19.1x）；Q4 EPS 增速预期 +28.9%，CY2026 +33.7%。",
+        "points": [
+          "Q3 2026 blended EPS +32.9%（9 月 30 日估计 +29.1%）；信息技术与能源是上修最大贡献。",
+          "Mag 7：Q3 EPS +27.0%（低于 9 月 30 日估计 33.6%）；仅 4/7 超预期，整体 EPS 不及预期 4.9%。",
+          "行业分化：通信服务盈利增速由 9 月 30 日 51.5% 下修至 18.3%，是唯一下修行业；能源由 113.5% 上修至 151.2%。",
+          "估值与指引：远期 P/E 17.1x；Q4 EPS 增速预期 +28.9%，CY2026 +33.7%；Q4 指引 46 家上修、36 家下修。"
+        ]
+      },
+      "keyMetrics": [
+        {
+          "label": "Q3 EPS 增速",
+          "value": "+32.9%"
+        },
+        {
+          "label": "Mag 7 EPS 增速",
+          "value": "+27.0%"
+        },
+        {
+          "label": "EPS 超预期比例",
+          "value": "84%"
+        },
+        {
+          "label": "远期 P/E",
+          "value": "17.1x"
+        }
+      ]
+    },
+    {
+      "id": "factset-earnings-insight-2026-12-04",
+      "provider": "FactSet",
+      "title": "Earnings Insight",
+      "publishedDate": "2026-12-04",
+      "pages": 35,
+      "quarter": "Q4 2026",
+      "reportType": "Earnings Insight",
+      "fileName": "EarningsInsight_120426.pdf",
+      "publicFile": "data-reach/factset-earnings-insight-2026-12-04.pdf",
+      "tags": [
+        "FactSet",
+        "Q4",
+        "EPS+29.5%",
+        "P/E 17.5x"
+      ],
+      "summary": {
+        "coreView": "进入 Q4 2026 财报季前，分析师反而上调标普 500 盈利预测：Q4 EPS 增速预计 +29.5%，高于 9 月 30 日的 +27.6%，有望连续第四个季度增长 >25%。本周主题：2027 年 bottom-up EPS 预期 $427.70 是否偏高？历史显示年初预期通常偏低估（过去 25 年平均低估 5.9%）；Q4 bottom-up EPS 升至 $95.05，10–11 月上调 1.6%。Q3 2026 基本收官（99% 已公布）：85% EPS 超预期、75% 营收超预期。远期 P/E 17.5x，低于 5 年 19.7x 与 10 年 19.1x。",
+        "points": [
+          "Q4 2026 estimated EPS growth +29.5%（vs 9 月 30 日 +27.6%）；bottom-up Q4 EPS $95.05，10–11 月上调 1.6%，罕见强于季节性。",
+          "Q3 2026 scorecard：99% 已公布，85% EPS 超预期，75% 营收超预期。",
+          "FY2027 bottom-up EPS $427.70；过去 25 年年初预期与最终值平均差异 5.9%（倾向低估）。",
+          "估值与指引：远期 12 个月 P/E 17.5x；Q4 EPS 指引 56 家上修、52 家下修。"
+        ]
+      },
+      "keyMetrics": [
+        {
+          "label": "Q4 EPS 增速（预期）",
+          "value": "+29.5%"
+        },
+        {
+          "label": "Q3 EPS 超预期比例",
+          "value": "85%"
+        },
+        {
+          "label": "FY27 EPS 预期",
+          "value": "$427.70"
+        },
+        {
+          "label": "远期 P/E",
+          "value": "17.5x"
+        }
+      ]
+    },
+    {
+      "id": "factset-earnings-insight-2026-12-18",
+      "provider": "FactSet",
+      "title": "Earnings Insight",
+      "publishedDate": "2026-12-18",
+      "pages": 36,
+      "quarter": "Q4 2026",
+      "reportType": "Earnings Insight",
+      "fileName": "EarningsInsight_121826.pdf",
+      "publicFile": "data-reach/factset-earnings-insight-2026-12-18.pdf",
+      "tags": [
+        "FactSet",
+        "Q4",
+        "EPS+29.1%",
+        "CY27 EPS+16.4%",
+        "P/E 16.9x"
+      ],
+      "summary": {
+        "coreView": "FactSet 预计标普 500 CY2027 盈利增长 16.4%，高于 10 年/15 年均值约 8.6%/8.7%，若实现将连续第四年 >10%。增长高度集中：NVIDIA 与 Micron 是前两大贡献者，剔除后增速降至 9.5%；Mag 7 预计 +14.0%，低于其余 493 家 +17.3%，或为 Mag 7 首次年度增速落后。分析师评级偏乐观（Buy 59.6%、Hold 35.7%、Sell 4.7%）。Q4 2026 EPS 增速预计 +29.1%；远期 P/E 16.9x，低于 5 年 19.7x 与 10 年 19.1x。",
+        "points": [
+          "CY2027 EPS 增速预计 +16.4%；剔除 NVIDIA/Micron 后降至 +9.5%；Mag 7 +14.0% vs 其余 493 家 +17.3%。",
+          "Q4 2026 EPS 增速预计 +29.1%，连续第四个季度 >25%；指引 59 家上修、54 家下修。",
+          "评级：13,599 条评级中 Buy 59.6%、Hold 35.7%、Sell 4.7%；通信服务（72%）与信息技术（69%）最乐观。",
+          "估值：远期 12 个月 P/E 16.9x，低于 5 年 19.7x 与 10 年 19.1x。"
+        ]
+      },
+      "keyMetrics": [
+        {
+          "label": "CY27 EPS 增速（预期）",
+          "value": "+16.4%"
+        },
+        {
+          "label": "Q4 EPS 增速（预期）",
+          "value": "+29.1%"
+        },
+        {
+          "label": "Mag 7 CY27 EPS 增速",
+          "value": "+14.0%"
+        },
+        {
+          "label": "远期 P/E",
+          "value": "16.9x"
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,8 @@ import { seriesColors } from "./series-colors";
 import SpxBreadthChart from "./spx-breadth-chart";
 import FredSpreadChart from "./fred-spread-chart";
 import AlertWidget from "./alerts/alert-widget";
+import SpxDataReach from "./data-reach";
+import type { DataReachBundle } from "./data-reach-types";
 import type { SocialAccount, SocialPost } from "./social/social-types";
 
 export type AssetProfile = {
@@ -39,12 +41,13 @@ function toneClass(value: number | null) {
   return value === null || value === 0 ? "" : value > 0 ? "positive" : "negative";
 }
 
-export default function AssetDashboard({ profile, records, indicators, spxBreadth, fredSpread, socialAccounts, socialPosts, focusAlertId = "" }: {
+export default function AssetDashboard({ profile, records, indicators, spxBreadth, fredSpread, dataReach, socialAccounts, socialPosts, focusAlertId = "" }: {
   profile: AssetProfile;
   records: AssetDailyRecord[];
   indicators: AssetIndicatorRecord[];
   spxBreadth?: SpxBreadthRecord[];
   fredSpread?: FredSpreadRecord[];
+  dataReach?: DataReachBundle;
   socialAccounts: SocialAccount[];
   socialPosts: SocialPost[];
   focusAlertId?: string;
@@ -228,6 +231,8 @@ export default function AssetDashboard({ profile, records, indicators, spxBreadt
           </p>
         </section>
       )}
+
+      {profile.id === "spx" && dataReach && <SpxDataReach bundle={dataReach} />}
 
       <section className="asset-metrics" aria-label="关键区间表现">
         <div className="asset-metric">

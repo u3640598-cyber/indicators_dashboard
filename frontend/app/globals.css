@@ -749,3 +749,35 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px
 @media (max-width: 767px) {
   .live-dashboard-head { align-items: flex-start; flex-direction: column; }
 }
+
+/* Data Reach (S&P 500 fundamental data zone — FactSet Earnings Insight) */
+.data-reach-heading { align-items: flex-end; }
+.data-reach-title-cn { margin-left: 4px; color: #4b5563; font-size: 13px; font-weight: 500; }
+.data-reach-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.data-reach-provider-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 3px; background: #0f4c81; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .02em; line-height: 1.6; white-space: nowrap; }
+.data-reach-provider-badge.small { padding: 1px 6px; font-size: 9.5px; }
+.data-reach-latest { color: #6b7280; font-size: 10.5px; white-space: nowrap; }
+.data-reach-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 9px; margin-top: 9px; }
+.data-reach-card { display: flex; flex-direction: column; gap: 6px; padding: 11px 12px 10px; border: 1px solid #dbe4ee; border-radius: 4px; background: #fff; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.data-reach-card:hover { border-color: #8aa9c8; box-shadow: 0 2px 8px rgba(1, 37, 81, .08); }
+.data-reach-card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.data-reach-date { color: #6b7280; font-size: 10px; white-space: nowrap; }
+.data-reach-card h3 { margin: 0; color: #012551; font-size: 13.5px; line-height: 1.35; }
+.data-reach-card h3 span { margin-left: 4px; color: #6b7280; font-size: 10.5px; font-weight: 500; }
+.data-reach-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.data-reach-tags span { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px solid #d3deeb; border-radius: 3px; background: #f5f9fd; color: #254b6e; font-size: 9.5px; font-weight: 600; line-height: 1.55; white-space: nowrap; }
+.data-reach-tags span:first-child { border-color: #b9d2e7; background: #e8f2fb; color: #0a479f; }
+.data-reach-card-summary { display: -webkit-box; overflow: hidden; margin: 0; color: #4b5563; font-size: 10.5px; line-height: 1.6; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.data-reach-card-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; margin-top: 1px; padding-top: 7px; border-top: 1px solid #eef1f5; }
+.data-reach-pages { color: #6b7280; font-size: 9.5px; white-space: nowrap; }
+.data-reach-card-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.data-reach-modal .data-reach-identification { border-color: #b9d2e7; background: #f5faff; }
+.data-reach-factset-badge { border-color: #0f4c81; background: #0f4c81; color: #fff; font-size: 13px; }
+.data-reach-modal-tags { margin: 8px 0 2px; }
+.data-reach-key-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; margin: 8px 0 4px; }
+.data-reach-key-metrics div { min-width: 0; padding: 5px 7px; border: 1px solid #e1e8f0; border-radius: 3px; background: #fff; }
+.data-reach-key-metrics dt { color: #6b7280; font-size: 9.5px; line-height: 1.4; }
+.data-reach-key-metrics dd { margin: 1px 0 0; color: #012551; font-size: 13px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .data-reach-heading { align-items: flex-start; }
+}

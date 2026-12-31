@@ -10,6 +10,7 @@ import { parseDailyData, parseIndicatorData, validateIndicatorPrices } from "./p
 import { parseVolatilityData } from "./volatility-data";
 import type { SocialSnapshot } from "./social/social-types";
 import type { DemoReportBundle } from "./reports/reports-types";
+import type { DataReachBundle } from "./data-reach-types";
 
 async function loadJson(filename: string): Promise<unknown> {
   return JSON.parse(await readFile(path.join(process.cwd(), "..", "data", filename), "utf8"));
@@ -43,6 +44,14 @@ function assertReportBundle(json: unknown): DemoReportBundle {
   return json as DemoReportBundle;
 }
 
+function assertDataReachBundle(json: unknown): DataReachBundle {
+  if (!json || typeof json !== "object" || !("reports" in json) || !Array.isArray(json.reports) ||
+      !("meta" in json) || !json.meta || typeof json.meta !== "object") {
+    throw new Error("Invalid Data Reach JSON");
+  }
+  return json as DataReachBundle;
+}
+
 export default function Home() {
   return (
     <Suspense fallback={<main className="dashboard">正在加载市场数据…</main>}>
@@ -67,6 +76,7 @@ async function PanelServer() {
     fredSpreadJson,
     socialJson,
     reportsJson,
+    dataReachJson,
   ] = await Promise.all([
     loadJson("hsi_20y_daily.json"),
     loadJson("hsi_indicators.json"),
@@ -82,6 +92,7 @@ async function PanelServer() {
     loadJson("fred_t10y2y.json"),
     loadJson("social_demo.json"),
     loadJson("reports_demo.json"),
+    loadJson("data_reach_spx.json"),
   ]);
 
   // Keep the original upstream HSI contract and validation untouched.
@@ -114,6 +125,7 @@ async function PanelServer() {
       ticker={{ profile: tickerProfile, records: tickerRecords, indicators: tickerIndicators }}
       social={assertSocialSnapshot(socialJson)}
       reports={assertReportBundle(reportsJson)}
+      dataReach={assertDataReachBundle(dataReachJson)}
     />
   );
 }
