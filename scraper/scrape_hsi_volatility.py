@@ -22,6 +22,14 @@ def download_history(period="max"):
     history = yf.Ticker(TICKER).history(
         period=period, interval="1d", auto_adjust=False, raise_errors=True
     )
+    # Yahoo sometimes returns the current/latest session with OHLC populated but
+    # Close still NaN (delayed close). Drop incomplete rows instead of failing the
+    # whole daily update; the previous complete session remains the latest value.
+    raw_count = len(history)
+    history = history.dropna(subset=list(PRICE_COLUMNS))
+    skipped = raw_count - len(history)
+    if skipped:
+        print(f"skipping {skipped} incomplete {TICKER} row(s) with missing OHLCV values")
     if history.empty:
         raise RuntimeError(f"No daily history returned for {TICKER}")
 
@@ -72,7 +80,8 @@ def write_output(records, outdir):
     try:
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=outdir, delete=False) as file:
             temp_path = Path(file.name)
-            os.fchmod(file.fileno(), output.stat().st_mode & 0o777 if output.exists() else 0o644)
+            if hasattr(os, "fchmod"):
+                os.fchmod(file.fileno(), output.stat().st_mode & 0o777 if output.exists() else 0o644)
             json.dump(payload, file, ensure_ascii=False, indent=1, allow_nan=False)
             file.write("\n")
         os.replace(temp_path, output)
