@@ -1,8 +1,21 @@
 {
-  "current": "v1.2.0",
+  "current": "v1.3.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.3.0",
+      "name": "Global Weekly Coverage",
+      "releasedAt": "2026-12-31",
+      "summary": "扩展公开周报覆盖：新增 Goldman Sachs Asset Management Weekly Market Monitor 与 Nomura International Wealth Management Vantage Point Weekly Investment Guide；当前自动公开来源 8 份（另有 9 份 Demo）。v1.0.0 / v1.1.0 / v1.2.0 保持不变。",
+      "highlights": [
+        "新增 Goldman Sachs Asset Management — Weekly Market Monitor：官方页面解析最新 market_monitor_*.pdf，最新 2026-12-18，8 页，Buyside。",
+        "新增 Nomura International Wealth Management — Vantage Point Weekly Investment Guide：官方 CIO Corner 周一/周二 PDF 路径回扫，最新 2026-12-01，7 页，Sellside。",
+        "Report View 自动公开来源当前 8 份：BlackRock、Apollo ×2、MS GIC Weekly、JPM Weekly Brief、GS Market Monitor、BofA CMO、Nomura Vantage Point；所有访客可见「自动更新」卡片。",
+        "WorldQuant 未找到公开 weekly digest（官方仅不定期 Ideas/BRAIN 内容）；Bernstein Private Wealth 公开为季度 Perspective on the Markets / 主题 whitepaper，Bernstein Research 行业周报为机构客户内容；国泰海通官方声明研报仅向签约客户平台发布；CICC/CITIC 公开周度内容主要是零散官方报告或第三方转载，无法作为稳定公开 API 来源，均未纳入自动抓取。",
+        "v1.0.0 / v1.1.0 / v1.2.0 的 Git tag 与 GitHub Release 保持不变。"
+      ]
+    },
     {
       "version": "v1.2.0",
       "name": "Global Weekly Expansion",

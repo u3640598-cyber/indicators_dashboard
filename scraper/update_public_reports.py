@@ -7,6 +7,8 @@ Fixed public sources only (no paid/licensed research API is bypassed):
   * Morgan Stanley Wealth Management GIC Weekly (official stable gic-weekly.pdf)
   * Bank of America Private Bank CIO Capital Market Outlook (official weekly page -> PDF)
   * J.P. Morgan Asset Management The Weekly Brief (official EMEA weekly PDF)
+  * Goldman Sachs Asset Management Weekly Market Monitor (official page -> PDF)
+  * Nomura International Wealth Management Vantage Point Weekly Investment Guide
   * Brookfield Investment Outlook (official page -> PDF; skipped when it is
     already bundled unchanged in the demo report library)
 
@@ -56,8 +58,10 @@ BOFA_MARKET_UPDATES = "https://www.privatebank.bankofamerica.com/articles/market
 BOFA_ORIGIN = "https://www.privatebank.bankofamerica.com"
 JPM_WEEKLY_BRIEF_PDF = "https://am.jpmorgan.com/content/dam/jpm-am-aem/emea/regional/en/insights/market-insights/the-weekly-brief/mi-weekly-market-brief-en.pdf"
 JPM_WEEKLY_BRIEF_PAGE = "https://am.jpmorgan.com/wr/en/asset-management/institutional/insights/market-insights/market-updates/the-weekly-brief/"
+GS_MARKET_MONITOR_PAGE = "https://am.gs.com/en-hk/advisors/insights/article/market-monitor-weekly"
+NOMURA_WIT_BASE = "https://www.nomuranow.com/portal/site/nnextranet/en/IWM/resources/files/cio-corner/Weekly-Investment-Themes/"
 
-AUTO_LIMITS = {"BlackRock": 3, "Apollo": 2, "Brookfield": 1, "MS": 2, "BofA": 2, "JPM": 2}
+AUTO_LIMITS = {"BlackRock": 3, "Apollo": 2, "Brookfield": 1, "MS": 2, "BofA": 2, "JPM": 2, "GS": 2, "Nomura": 2}
 
 
 def get(url: str, timeout: int = 40) -> requests.Response:
@@ -565,6 +569,103 @@ def update_jpm_weekly_brief(public_bundle: dict) -> tuple[bool, str]:
     return True, f"JPM: added The Weekly Brief {date_text}"
 
 
+def update_goldman_gsam(public_bundle: dict) -> tuple[bool, str]:
+    page = get(GS_MARKET_MONITOR_PAGE).text
+    match = re.search(r"""(/cms-assets/[^"'\s<>]+market_monitor_[^"'\s<>]+\.pdf)""", page, re.I)
+    if not match:
+        return False, "GS Market Monitor: no latest PDF link found"
+    pdf_url = urljoin("https://am.gs.com", html.unescape(match.group(1)))
+    response = get(pdf_url, timeout=60)
+    if not response.content.startswith(b"%PDF-"):
+        return False, "GS Market Monitor: official PDF endpoint returned non-PDF"
+    pages, page_count = pdf_text_from_bytes(response.content, max_pages=3)
+    first_flat = clean_space(pages[0] if pages else "")
+    date_match = re.search(r"WEEK ENDING\s+((?:JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER)\s+\d{1,2},\s+20\d\d)", first_flat, re.I)
+    date_text = parse_month_date(date_match.group(1).title()) if date_match else None
+    if not date_text:
+        filename_date = re.search(r"market_monitor_(\d{2})(\d{2})(\d{2})\.pdf", pdf_url, re.I)
+        date_text = f"20{filename_date.group(3)}-{filename_date.group(1)}-{filename_date.group(2)}" if filename_date else pdf_metadata_date(response.content)
+    if not date_text:
+        return False, "GS Market Monitor: cannot determine issue date"
+    report_id = f"auto-goldman-sachs-market-monitor-{date_text}"
+    reports = list(public_bundle.get("reports", []))
+    if any(report.get("id") == report_id for report in reports):
+        return False, f"GS Market Monitor: already have {date_text}"
+    local_name = f"goldman-sachs-market-monitor-{date_text}.pdf"
+    AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+    (AUTO_PUBLIC_DIR / local_name).write_bytes(response.content)
+    text = "\n".join(pages)
+    if "Goldman Sachs" not in text:
+        text = "Goldman Sachs Asset Management — Market Monitor\n" + text
+    reports.append({
+        "id": report_id,
+        "institution": "GS",
+        "title": "Weekly Market Monitor",
+        "publishedDate": date_text,
+        "pages": page_count,
+        "reportType": "Weekly Market Monitor",
+        "fileName": Path(pdf_url).name,
+        "publicPdf": f"auto-reports/{local_name}",
+        "sourceUrl": GS_MARKET_MONITOR_PAGE,
+        "side": "Buyside",
+        "department": "Goldman Sachs Asset Management · Market Strategy (Weekly Market Monitor)",
+        "text": text[:14000],
+        "source": "auto-agent",
+    })
+    public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
+    return True, f"GS: added Weekly Market Monitor {date_text}"
+
+
+def update_nomura_vantage(public_bundle: dict) -> tuple[bool, str]:
+    reports = list(public_bundle.get("reports", []))
+    existing_ids = {report.get("id") for report in reports}
+    today = datetime.now(timezone.utc).date()
+    days_since_tuesday = (today.weekday() - 1) % 7
+    latest_tuesday = today - timedelta(days=days_since_tuesday)
+    for week in range(12):
+        candidate = latest_tuesday - timedelta(weeks=week)
+        date_text = candidate.isoformat()
+        filename = f"WIT-{candidate.strftime('%b')}-{candidate.day}.pdf"
+        url = f"{NOMURA_WIT_BASE}{date_text}/{filename}"
+        try:
+            response = get(url, timeout=35)
+        except requests.RequestException:
+            continue
+        if not response.content.startswith(b"%PDF-"):
+            continue
+        report_id = f"auto-nomura-vantage-point-{date_text}"
+        if report_id in existing_ids:
+            return False, f"Nomura: already have Vantage Point {date_text}"
+        pages, page_count = pdf_text_from_bytes(response.content, max_pages=3)
+        first_flat = clean_space(pages[0] if pages else "")
+        if "Vantage Point" not in first_flat and "Nomura" not in first_flat:
+            continue
+        local_name = f"nomura-vantage-point-{date_text}.pdf"
+        AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
+        (AUTO_PUBLIC_DIR / local_name).write_bytes(response.content)
+        text = "\n".join(pages)
+        if "Nomura" not in text:
+            text = "Nomura International Wealth Management — CIO Corner\n" + text
+        reports.append({
+            "id": report_id,
+            "institution": "Nomura",
+            "title": "Vantage Point — Weekly Investment Guide",
+            "publishedDate": date_text,
+            "pages": page_count,
+            "reportType": "Weekly Investment Guide",
+            "fileName": filename,
+            "publicPdf": f"auto-reports/{local_name}",
+            "sourceUrl": url,
+            "side": "Sellside",
+            "department": "Nomura International Wealth Management · CIO Corner (Vantage Point Weekly Investment Guide)",
+            "text": text[:14000],
+            "source": "auto-agent",
+        })
+        public_bundle["reports"] = cap_auto_reports(reports, AUTO_LIMITS)
+        return True, f"Nomura: added Vantage Point {date_text}"
+    return False, "Nomura: no accessible Vantage Point PDF found in recent Tuesdays"
+
+
 def main() -> int:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     AUTO_PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
@@ -581,6 +682,8 @@ def main() -> int:
         ("MS", lambda: update_ms_gic(public_bundle)),
         ("BofA", lambda: update_bofa_cmo(public_bundle)),
         ("JPM", lambda: update_jpm_weekly_brief(public_bundle)),
+        ("GS", lambda: update_goldman_gsam(public_bundle)),
+        ("Nomura", lambda: update_nomura_vantage(public_bundle)),
         ("Brookfield", lambda: update_brookfield(public_bundle)),
     ):
         try:
