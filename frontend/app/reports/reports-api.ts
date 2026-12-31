@@ -4,13 +4,14 @@ import {
   type RawReportInput,
   type ReportApiSettings,
 } from "./reports-types.ts";
+import { scopedStorageKey } from "../auth-store.ts";
 
 const STORAGE_KEY = "panel.report-api-settings.v1";
 
 export function readStoredReportSettings(): ReportApiSettings {
   if (typeof window === "undefined") return DEFAULT_REPORT_API_SETTINGS;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(scopedStorageKey(STORAGE_KEY));
     if (!raw) return DEFAULT_REPORT_API_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<ReportApiSettings>;
     const provider = parsed.provider === "custom" || parsed.provider === "fmp" || parsed.provider === "alphavantage" ? parsed.provider : "demo";
@@ -30,7 +31,7 @@ export function readStoredReportSettings(): ReportApiSettings {
 
 export function saveStoredReportSettings(settings: ReportApiSettings): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    window.localStorage.setItem(scopedStorageKey(STORAGE_KEY), JSON.stringify(settings));
   } catch {
     // localStorage can be unavailable in private mode; in-memory state still works.
   }

@@ -1,3 +1,5 @@
+import { scopedStorageKey } from "../auth-store.ts";
+
 export type AgentSourceMethod = "blackrock-weekly" | "news-search";
 
 export type AgentReportSource = {
@@ -284,7 +286,7 @@ export function filterNewsItems(items: NewsSearchItem[], fileType: string, limit
 export function readAgentSources(): AgentReportSource[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(AGENT_SOURCES_STORAGE_KEY);
+    const raw = window.localStorage.getItem(scopedStorageKey(AGENT_SOURCES_STORAGE_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
@@ -298,7 +300,7 @@ export function readAgentSources(): AgentReportSource[] {
 export function saveAgentSources(sources: AgentReportSource[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(AGENT_SOURCES_STORAGE_KEY, JSON.stringify(sources));
+    window.localStorage.setItem(scopedStorageKey(AGENT_SOURCES_STORAGE_KEY), JSON.stringify(sources));
   } catch {
     // Session state still works without localStorage.
   }

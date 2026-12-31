@@ -16,6 +16,8 @@ import type { DataReachBundle } from "./data-reach-types";
 import VersionControl from "./version-control";
 import type { VersionBundle } from "./version-types";
 import type { PublicReportsBundle } from "./public-reports-types";
+import AuthControl from "./auth-control";
+import { readCurrentUser, type PublicUser } from "./auth-store";
 
 type TopSection = "indicators" | "perspectives";
 type IndicatorsTab = "indices" | "ticker";
@@ -106,6 +108,7 @@ export type PanelShellProps = {
 export default function PanelShell({ spx, ticker, social, reports, dataReach, versions, publicReports }: PanelShellProps) {
   const [route, setRoute] = useState<PanelRoute>(DEFAULT_ROUTE);
   const [ready, setReady] = useState(false);
+  const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
   const [socialData, setSocialData] = useState<SocialDataState>(() => ({
     accounts: social.accounts,
     posts: social.posts,
@@ -115,6 +118,7 @@ export default function PanelShell({ spx, ticker, social, reports, dataReach, ve
   useEffect(() => {
     setRoute(parseHash(window.location.hash));
     setReady(true);
+    setCurrentUser(readCurrentUser());
     function onHashChange() {
       setRoute(parseHash(window.location.hash));
       window.scrollTo({ top: 0, behavior: "auto" });
@@ -147,6 +151,7 @@ export default function PanelShell({ spx, ticker, social, reports, dataReach, ve
         <div className="topbar-right">
           <div className="topbar-context">投研工作台 <span>/</span> 历史日度数据 · 观点与研报</div>
           <VersionControl bundle={versions} />
+          <AuthControl user={currentUser} onUserChange={setCurrentUser} />
         </div>
       </header>
 
@@ -263,7 +268,7 @@ export default function PanelShell({ spx, ticker, social, reports, dataReach, ve
         )}
       </div>
 
-      <div id="panel-content" role="tabpanel" aria-labelledby={route.top === "indicators" ? "tab-indicators" : "tab-perspectives"}>
+      <div id="panel-content" key={currentUser?.id ?? "guest"} role="tabpanel" aria-labelledby={route.top === "indicators" ? "tab-indicators" : "tab-perspectives"}>
         {route.top === "indicators" && route.indicatorsTab === "indices" && (
           route.indexId === "hsi"
             ? <HsiLiveDashboard />

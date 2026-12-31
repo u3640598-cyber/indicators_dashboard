@@ -1,8 +1,22 @@
 {
-  "current": "v1.3.0",
+  "current": "v1.4.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.4.0",
+      "name": "Local Accounts",
+      "releasedAt": "2026-12-31",
+      "summary": "新增纯前端本地账号登录与每人独立 Filter：注册/登录/退出、PBKDF2 密码哈希、按用户 ID 隔离 Social Filter / Alert 已读 / 智能体来源 / API 设置。仅 localStorage 演示层，无服务端、无跨设备同步；README 已加入强制安全说明，正式使用必须自行改用真实认证与后端。",
+      "highlights": [
+        "顶部栏新增「登录 / 注册」：显示名称、邮箱、密码（至少 6 位）与确认密码；登录后显示首字母头像与用户名，支持退出。",
+        "本地账号每浏览器最多 50 个；密码用 Web Crypto PBKDF2-SHA256 + 随机 salt 哈希，不存明文；session 保存在 localStorage。",
+        "每个用户独立保存 Social Filter（账号 / 产品 / 立场 / 期限），切换账号自动重挂载并恢复；Alert 已读 ID、智能体 API 来源、Report API / Social API 设置同样按 userId 追加 storage key 隔离。",
+        "未登录时保持 guest 原有 localStorage 行为；退出后回到 guest 设置。",
+        "README 新增「⚠️ 登录与安全说明（必读）」：纯前端本地账号不是真正认证/访问控制，不可跨设备、可被 DevTools 读取/修改；不得使用真实敏感密码/私人资料/重要 API Key；任何人用于真实团队或受保护内容必须自行升级到 Supabase Auth + Postgres RLS 或服务端 OAuth/BFF + Worker。",
+        "历史 tags/releases v1.0.0 / v1.1.0 / v1.2.0 / v1.3.0 全部保持不变，可随时回滚。"
+      ]
+    },
     {
       "version": "v1.3.0",
       "name": "Global Weekly Coverage",

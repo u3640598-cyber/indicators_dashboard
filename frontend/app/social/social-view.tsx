@@ -6,6 +6,7 @@ import { fetchLiveSocial, friendlyFetchError } from "./social-fetcher";
 import { matchInstrumentPost } from "../alerts/alert-matching";
 import TagRows from "../insights/tag-rows";
 import { postSummary, tagFinancialText } from "../insights/tagging";
+import { readSocialFilters, saveSocialFilters, scopedStorageKey } from "../auth-store";
 import {
   DEFAULT_SOCIAL_SETTINGS,
   latestPostIdByHandle,
@@ -32,7 +33,7 @@ const HORIZON_OPTIONS = ["Short term", "Mid term", "Long term"] as const;
 function readStoredSettings(): SocialSettings {
   if (typeof window === "undefined") return DEFAULT_SOCIAL_SETTINGS;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(scopedStorageKey(STORAGE_KEY));
     if (!raw) return DEFAULT_SOCIAL_SETTINGS;
     const parsed = JSON.parse(raw) as Partial<SocialSettings>;
     const provider: SocialProvider = parsed.provider === "xquik" || parsed.provider === "xdev" ? parsed.provider : "demo";
@@ -104,6 +105,7 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
   const [productFilter, setProductFilter] = useState<string>("all");
   const [stanceFilter, setStanceFilter] = useState<string>("all");
   const [horizonFilter, setHorizonFilter] = useState<string>("all");
+  const [filtersHydrated, setFiltersHydrated] = useState(false);
   const [visibleCount, setVisibleCount] = useState<number>(PAGE_SIZE);
   const [status, setStatus] = useState<Status>({
     kind: "idle",
@@ -131,6 +133,25 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
     setForm(stored);
     setHydrated(true);
   }, []);
+
+  useEffect(() => {
+    const saved = readSocialFilters();
+    setSelectedAccount(saved?.account ?? "all");
+    setProductFilter(saved?.product ?? "all");
+    setStanceFilter(saved?.stance ?? "all");
+    setHorizonFilter(saved?.horizon ?? "all");
+    setFiltersHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!filtersHydrated) return;
+    saveSocialFilters({
+      account: selectedAccount,
+      product: productFilter,
+      stance: stanceFilter,
+      horizon: horizonFilter,
+    });
+  }, [filtersHydrated, selectedAccount, productFilter, stanceFilter, horizonFilter]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -209,7 +230,7 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
       autoRefresh: form.autoRefresh !== false,
     };
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.localStorage.setItem(scopedStorageKey(STORAGE_KEY), JSON.stringify(next));
     } catch {
       // Private mode or a full quota should not block applying settings in memory.
     }
@@ -230,7 +251,7 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
   function resetSettings() {
     setForm(DEFAULT_SOCIAL_SETTINGS);
     try {
-      window.localStorage.removeItem(STORAGE_KEY);
+      window.localStorage.removeItem(scopedStorageKey(STORAGE_KEY));
     } catch {
       // Ignore unavailable storage.
     }
