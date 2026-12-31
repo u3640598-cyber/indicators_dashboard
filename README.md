@@ -9,19 +9,22 @@
 
 ## ⚠️ 登录与安全说明（必读）
 
-本项目当前的登录系统是一套 **纯前端 GitHub Pages 本地演示账号**，不是真正的身份认证或访问控制：
+截至 **v1.10.0**，登录已从纯 localStorage 本地演示升级为 **Supabase Auth 邮箱账号**，同一个邮箱可在不同设备登录并同步个人偏好；但这仍不是面向敏感数据的完整生产安全方案：
 
-- 账号、密码哈希（Web Crypto PBKDF2 + 随机 salt）、登录 session、每个用户的 Filter、Alert 已读状态、智能体来源与 API 设置 **全部只保存在当前浏览器的 localStorage**；没有服务器、数据库、邮箱验证、找回密码或跨设备同步。
-- 每个浏览器最多 50 个本地账号（`MAX_LOCAL_USERS = 50`），**不是全站 0–50 个账号**。换电脑、换浏览器、使用无痕模式或清除站点数据后，本地账号和个人设置会消失，需要重新注册。
-- 任何人只要能操作这台电脑、打开 DevTools 或注入脚本，就可以读取/修改/删除 localStorage 里的账号信息、偏好设置以及保存在本机的 API Key。密码哈希只能避免明文保存，不能抵御本地攻击。
-- **请勿在本站使用真实敏感密码、私人资料、客户数据、付费/未公开研报或重要 API Key**。当前仓库未包含私人资料（数据均为公开/演示资料），因此本地演示账号只提供界面便利；**任何人若要把这个网页用于真实团队、受保护内容或公开注册，必须自行改进安全设计**：改用真实 Auth + 后端数据库（推荐 Supabase Auth + Postgres RLS，或服务端 OAuth/BFF + Cloudflare Worker），落实邮箱验证、密码策略、session 安全、速率限制、权限隔离、审计、后端 Secret 托管以及隐私与合规要求。
-- 此登录不能保护隐私或防止未授权访问；它只是一个前端演示层。
+- 账号、密码、登录 session、邮箱确认由 Supabase Auth 管理；前端只使用 **publishable public key**（`supabase-client.ts`），绝不放入 `service_role` / `sb_secret_...` key。项目 URL 与 publishable key 是客户端公开配置。
+- 登录后的 Social Filter、Alert 已读/已清除 ID、报告 API 设置、Social API 设置、智能体来源保存在 Supabase Auth 的 `user_metadata.panel_cloud_preferences_v1`（仅该登录账号可经 `updateUser` 更新），同时缓存到当前浏览器按 userId 隔离的 localStorage；换设备用同一邮箱登录会从云端拉取并覆盖本地缓存。未登录的 guest 设置仍只保存在当前浏览器，不跨设备。
+- **本版暂不提供忘记密码 / reset password**（代码界面已移除；后续另行配置邮件模板与 SMTP 后再加入）。注册依赖 Supabase 邮箱确认；建议在 Supabase Dashboard → Authentication 配置自定义 SMTP（Resend/Brevo/SendGrid 等）以保证任意邮箱能收到确认邮件，并把 Site URL / Redirect URLs 配置为 `https://u3640598-cyber.github.io/indicators_dashboard/`。默认 Supabase 邮件服务的发送频率和收件限制较严格。
+- **请勿在本站使用真实敏感密码、私人资料、客户数据、付费/未公开研报或重要 API Key**。个人 API 设置会随账号同步到 `user_metadata` 并缓存在浏览器；任何能操作已登录浏览器或打开 DevTools 的人都能读取该账号状态。当前数据均为公开资料，登录不控制公开内容访问。
+- 若要把本站用于真实团队、受保护内容或公开注册，仍需自行完善安全：配置自定义 SMTP 与邮件模板、密码重置/MFA、会话策略、速率限制、最小权限、审计、后端 Secret 托管、隐私与合规；若把偏好迁到 Postgres 表，必须启用 Row Level Security。不要依赖前端或 publishable key 保护机密。
+
+历史 v1.4.0–v1.9.0 的 localStorage 本地演示账号代码仍保留在 `auth-store.ts` 作为旧版/单元测试用途，但 v1.10.0 的登录弹窗已改用 Supabase Auth；旧的浏览器本地账号不会自动迁移，需在 Supabase 重新注册并完成邮箱确认。
 
 ## Panel 结构（2026-12-30 新增）
 
 - 顶部两个大板块：**Indicators** 与 **Perspectives**（原构想中的 “View” 更名为 Perspectives，因为其下同时承载社交媒体观点和机构研报）。
-- **本地账号与每人独立 Filter（v1.4.0）**：顶部栏新增「登录 / 注册」按钮（`frontend/app/auth-control.tsx` + `frontend/app/auth-store.ts`）；注册/登录后按用户 ID 命名空间保存 Social Filter（账号 / 产品 / 立场 / 期限）、Alert 已清除 ID、智能体 API 来源、Report API 设置与 Social API 设置（`scopedStorageKey` 给 localStorage key 追加 `:<userId>`），退出后回到 guest 设置；切换账号会重挂载主内容并加载该用户自己的状态。最多 50 个本地账号/浏览器，密码用 PBKDF2-SHA256（120,000 次 + 随机 salt）哈希后存 localStorage；无服务端、无跨设备同步。**安全边界和必须自行改进的说明见上方「登录与安全说明（必读）」。**
-- **Version Control（版本控制中心）**：顶部栏显示当前版本 chip（现为 `v1.9.0 Broker Research`，历史条目仍保留 v1.0.0–v1.8.0），点击打开「版本历史」弹窗；版本注册表在 `data/versions.json`，组件 `frontend/app/version-control.tsx`；显示当前版本、发布日期、标签、摘要、关键特性及 GitHub Release / tag 与源码树链接。每个版本对应 annotated Git tag 与 GitHub Release，管理员可用旧 tag 重新部署回滚；`v1.0.0 — Data Reach Baseline` 始终保留在 tag `v1.0.0` (24e1cbd)，后续版本逐个保留。
+- **云账号与跨设备偏好同步（v1.10.0）**：顶部栏「登录 / 注册」改为 Supabase Auth 邮箱登录（`auth-control.tsx` + `supabase-client.ts` + `cloud-prefs.ts` + `storage-scope.ts`）；`@supabase/supabase-js` 以 publishable key 连接项目，session 自动持久化/刷新并监听 `onAuthStateChange`。登录后 `hydrateCloudPreferences` 把 `user_metadata.panel_cloud_preferences_v1` 中的偏好写入按 userId 隔离的 localStorage，各模块保存时经 `persistScopedPreference` 写本地并防抖调用 `supabase.auth.updateUser` 同步云端；退出时清除本地 userId 作用域与云缓存。首次登录新账号为空；同一账号在第二台设备登录会看到同一份 Filter/Alert/API 设置。**本版不含 reset password**；注册若 Supabase 开启邮箱确认（`mailer_autoconfirm=false`），会提示用户打开确认邮件后再登录。安全边界见上方说明。
+- **本地账号与每人独立 Filter（v1.4.0，旧版本）**：v1.4.0–v1.9.0 使用 `auth-store.ts` 的 localStorage 本地演示账号（每浏览器最多 50 个，PBKDF2 哈希，未登录 guest 独立）；v1.10.0 起 UI 已改用 Supabase，这些旧本地账号不再用于线上登录，仅保留测试/历史实现。
+- **Version Control（版本控制中心）**：顶部栏显示当前版本 chip（现为 `v1.10.0 Cloud Accounts`，历史条目仍保留 v1.0.0–v1.9.0），点击打开「版本历史」弹窗；版本注册表在 `data/versions.json`，组件 `frontend/app/version-control.tsx`；显示当前版本、发布日期、标签、摘要、关键特性及 GitHub Release / tag 与源码树链接。每个版本对应 annotated Git tag 与 GitHub Release，管理员可用旧 tag 重新部署回滚；`v1.0.0 — Data Reach Baseline` 始终保留在 tag `v1.0.0` (24e1cbd)，后续版本逐个保留。
 - **Report View 数据依据 tag（v1.6.0）**：每张报告卡在原有产品/立场/期限 tag 之下显示证据数据 tag 对：灰色「数据名称」tag + 橙色「数值」tag（例如 `10Y UST Yield` `4.90%`、`Headline CPI (YoY)` `3.7%`、`S&P 500 2027 Target` `8,700`、`Implied Upside` `~25%`）；详情弹窗也显示 DATA BASIS 区块。数据来自 `data/reports_demo.json` 的精编 `dataTags` 与 `scraper/update_public_reports.py` 的 `extract_data_tags`（按机构模板从官方 PDF/HTML 文本提取真实数值）。当前 24 张卡中 17 张有数据依据 tag 对；无明确数值证据的报告不强行生成。
 - **Alert 产品范围与产品 tag（v1.7.0）**：Alert 小组件和悬浮铃铛新增「当前页产品 / 全部产品」筛选，默认当前页产品；映射与帖子 tag 同源（HSI → 恒生指数 / 港股、SPX → S&P 500、0700.HK → 腾讯 (0700.HK)）。每条提醒显示该帖 Tag 中涉及的全部产品标签；切换全部产品保留宽规则匹配的跨市场/宏观提醒；未读数/全部清除按当前筛选范围计算。SPX 当前页产品 3 条 vs 全部产品 10 条。
 - **HSI Alert 铃铛（v1.8.0）**：HSI iframe 页右上角新增常驻悬浮 Alert 铃铛（因 iframe 内部滚动不触发父页面 scroll，铃铛不依赖滚动阈值一直显示）。`AlertWidget` 新增 `alwaysShowFloating` / `hideInline`；`HsiLiveDashboard` 接收 socialAccounts / socialPosts / focusAlertId 并沿用同款产品范围筛选（默认 恒生指数 / 港股）、产品 tag、未读徽标（12 条 → 10+）、全部清除与 Perspective 跳转；从 Social 带 `?alert=` 跳到 HSI 会自动打开铃铛弹窗并定位高亮。Terrence 外部页面保持未改。

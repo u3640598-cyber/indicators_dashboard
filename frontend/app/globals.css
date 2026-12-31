@@ -860,6 +860,10 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px
 .auth-form-actions { display: flex; align-items: center; gap: 5px; }
 .auth-switch-link { display: inline-block; margin-top: 9px; padding: 0; border: none; background: none; color: #0a479f; font: inherit; font-size: 10.5px; cursor: pointer; }
 .auth-switch-link:hover { text-decoration: underline; }
+.auth-forgot-link { align-self: flex-end; margin-top: -4px; padding: 0; border: none; background: none; color: #0a479f; font: inherit; font-size: 10px; cursor: pointer; }
+.auth-forgot-link:hover { text-decoration: underline; }
+.auth-info { padding: 7px 8px; border: 1px solid #b9d7f4; border-radius: 3px; background: #f2f8ff; color: #17527c; font-size: 10.5px; line-height: 1.6; }
+.auth-form-actions { flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 767px) {
   .auth-name { display: none; }
   .auth-signed-in { padding-right: 3px; }

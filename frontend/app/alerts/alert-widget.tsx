@@ -10,6 +10,7 @@ import {
 } from "./alert-matching";
 import type { SocialAccount, SocialPost } from "../social/social-types";
 import { scopedStorageKey } from "../auth-store";
+import { persistScopedPreference } from "../cloud-prefs";
 
 const READ_STORAGE_KEY = "panel.alert-read.v1";
 
@@ -33,7 +34,7 @@ function writeReadIds(instrumentId: AlertInstrumentId, ids: Set<string>): void {
     const raw = window.localStorage.getItem(key);
     const map = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
     map[instrumentId] = Array.from(ids);
-    window.localStorage.setItem(key, JSON.stringify(map));
+    persistScopedPreference(READ_STORAGE_KEY, JSON.stringify(map));
   } catch {
     // Storage may be unavailable; the cleared state still applies for this page session.
   }

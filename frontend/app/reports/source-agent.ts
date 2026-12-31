@@ -1,4 +1,5 @@
 import { scopedStorageKey } from "../auth-store.ts";
+import { persistScopedPreference } from "../cloud-prefs.ts";
 
 export type AgentSourceMethod = "blackrock-weekly" | "news-search";
 
@@ -300,7 +301,7 @@ export function readAgentSources(): AgentReportSource[] {
 export function saveAgentSources(sources: AgentReportSource[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(scopedStorageKey(AGENT_SOURCES_STORAGE_KEY), JSON.stringify(sources));
+    persistScopedPreference(AGENT_SOURCES_STORAGE_KEY, JSON.stringify(sources));
   } catch {
     // Session state still works without localStorage.
   }

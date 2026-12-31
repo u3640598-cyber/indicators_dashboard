@@ -1,15 +1,17 @@
 /**
- * Front-end-only demo accounts for GitHub Pages (no server).
+ * Shared social-filter types + legacy browser-only demo helpers.
  *
- * IMPORTANT: this is NOT production authentication. Accounts, password hashes,
- * sessions and user preferences live in this browser's localStorage only.
- * There is no cross-device sync, no email verification, and anyone with access
- * to this browser/devtools can inspect or alter the stored data. See README
- * "登录与安全说明" before using this with private or paid data.
+ * The production UI now authenticates through Supabase Auth (AuthControl).
+ * The local PBKDF2 helpers below are kept only for the existing unit test suite
+ * / offline fallback experiments; they are not used by the live login modal.
  */
 
+import { persistScopedPreference } from "./cloud-prefs.ts";
+import { AUTH_SESSION_KEY, readSessionUserId, scopedStorageKey } from "./storage-scope.ts";
+
+export { AUTH_SESSION_KEY, scopedStorageKey };
+
 export const AUTH_USERS_KEY = "panel.auth.users.v1";
-export const AUTH_SESSION_KEY = "panel.auth.session.v1";
 export const SOCIAL_FILTERS_BASE_KEY = "panel.social-filters.v1";
 export const MAX_LOCAL_USERS = 50;
 
@@ -80,17 +82,6 @@ function readUsers(): StoredUser[] {
 
 function toPublicUser(user: StoredUser): PublicUser {
   return { id: user.id, name: user.name, email: user.email };
-}
-
-function readSessionUserId(): string | null {
-  const session = readJson<{ userId?: unknown }>(AUTH_SESSION_KEY, {});
-  return typeof session.userId === "string" && session.userId ? session.userId : null;
-}
-
-/** Storage scope: logged out -> original key (guest); logged in -> key:<userId>. */
-export function scopedStorageKey(baseKey: string): string {
-  const userId = readSessionUserId();
-  return userId ? `${baseKey}:${userId}` : baseKey;
 }
 
 export function readCurrentUser(): PublicUser | null {
@@ -209,7 +200,7 @@ export function readSocialFilters(): SocialFilterState | null {
 
 export function saveSocialFilters(filters: SocialFilterState): void {
   try {
-    writeJson(scopedStorageKey(SOCIAL_FILTERS_BASE_KEY), filters);
+    persistScopedPreference(SOCIAL_FILTERS_BASE_KEY, JSON.stringify(filters));
   } catch {
     // localStorage may be unavailable; current in-memory filter still works.
   }

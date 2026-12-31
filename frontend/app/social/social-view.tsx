@@ -7,6 +7,7 @@ import { matchInstrumentPost } from "../alerts/alert-matching";
 import TagRows from "../insights/tag-rows";
 import { postSummary, tagFinancialText } from "../insights/tagging";
 import { readSocialFilters, saveSocialFilters, scopedStorageKey } from "../auth-store";
+import { persistScopedPreference, removeScopedPreference } from "../cloud-prefs";
 import {
   DEFAULT_SOCIAL_SETTINGS,
   latestPostIdByHandle,
@@ -230,7 +231,7 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
       autoRefresh: form.autoRefresh !== false,
     };
     try {
-      window.localStorage.setItem(scopedStorageKey(STORAGE_KEY), JSON.stringify(next));
+      persistScopedPreference(STORAGE_KEY, JSON.stringify(next));
     } catch {
       // Private mode or a full quota should not block applying settings in memory.
     }
@@ -251,7 +252,7 @@ export default function SocialView({ snapshot, data, onDataChange, focusPostId =
   function resetSettings() {
     setForm(DEFAULT_SOCIAL_SETTINGS);
     try {
-      window.localStorage.removeItem(scopedStorageKey(STORAGE_KEY));
+      removeScopedPreference(STORAGE_KEY);
     } catch {
       // Ignore unavailable storage.
     }

@@ -17,7 +17,7 @@ import VersionControl from "./version-control";
 import type { VersionBundle } from "./version-types";
 import type { PublicReportsBundle } from "./public-reports-types";
 import AuthControl from "./auth-control";
-import { readCurrentUser, type PublicUser } from "./auth-store";
+import type { PublicUser } from "./auth-store";
 
 type TopSection = "indicators" | "perspectives";
 type IndicatorsTab = "indices" | "ticker";
@@ -118,7 +118,6 @@ export default function PanelShell({ spx, ticker, social, reports, dataReach, ve
   useEffect(() => {
     setRoute(parseHash(window.location.hash));
     setReady(true);
-    setCurrentUser(readCurrentUser());
     function onHashChange() {
       setRoute(parseHash(window.location.hash));
       window.scrollTo({ top: 0, behavior: "auto" });

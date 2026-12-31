@@ -1,8 +1,22 @@
 {
-  "current": "v1.9.0",
+  "current": "v1.10.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.10.0",
+      "name": "Cloud Accounts",
+      "releasedAt": "2026-12-31",
+      "summary": "登录从纯本地演示升级为 Supabase Auth 邮箱账号：同一邮箱跨设备登录并同步个人偏好；本版先不包含 reset password。",
+      "highlights": [
+        "接入 Supabase Auth（@supabase/supabase-js）；登录 / 注册 / 退出改用邮箱+密码，publishable key 仅作公开客户端配置，绝不使用 service_role / sb_secret。",
+        "跨设备同步：登录后经 Supabase Auth user_metadata.panel_cloud_preferences_v1 + localStorage 缓存同步 Social Filter、Alert 已读 ID、报告 API 设置、Social API 设置、智能体来源；第二台设备用同一邮箱登录即可加载相同偏好。",
+        "注册仍沿用 Supabase 邮箱确认（项目当前 mailer_autoconfirm=false）；注册成功后提示用户打开确认邮件完成验证，再用邮箱和密码登录。",
+        "本版按要求暂不做忘记密码 / reset password；登录弹窗仅登录与注册，不含重置密码入口；忘记密码后续另配邮件模板/SMTP 后再加入。",
+        "README 强制安全说明更新为云端模式：偏好会同步到 user_metadata 与本地缓存，勿填真实敏感密码/重要 API Key；建议配置自定义 SMTP 与完整安全策略。旧本地演示账号不自动迁移。",
+        "历史 tags v1.0.0–v1.9.0 保持不变。"
+      ]
+    },
     {
       "version": "v1.9.0",
       "name": "Broker Research",

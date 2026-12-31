@@ -5,6 +5,7 @@ import {
   type ReportApiSettings,
 } from "./reports-types.ts";
 import { scopedStorageKey } from "../auth-store.ts";
+import { persistScopedPreference } from "../cloud-prefs.ts";
 
 const STORAGE_KEY = "panel.report-api-settings.v1";
 
@@ -31,7 +32,7 @@ export function readStoredReportSettings(): ReportApiSettings {
 
 export function saveStoredReportSettings(settings: ReportApiSettings): void {
   try {
-    window.localStorage.setItem(scopedStorageKey(STORAGE_KEY), JSON.stringify(settings));
+    persistScopedPreference(STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // localStorage can be unavailable in private mode; in-memory state still works.
   }
