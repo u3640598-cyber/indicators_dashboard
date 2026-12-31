@@ -1,6 +1,18 @@
 import type { SocialAccount, SocialPost } from "../social/social-types.ts";
+import { tagFinancialText } from "../insights/tagging.ts";
 
 export type AlertInstrumentId = "hsi" | "spx" | "ticker-0700hk";
+
+/** The same product tags used on Perspectives post cards, keyed by Indicator page. */
+export const INSTRUMENT_PRODUCT_TAGS: Record<AlertInstrumentId, string[]> = {
+  hsi: ["恒生指数 / 港股"],
+  spx: ["S&P 500"],
+  "ticker-0700hk": ["腾讯 (0700.HK)"],
+};
+
+export function postProductTags(post: Pick<SocialPost, "text">): string[] {
+  return Array.from(new Set(tagFinancialText(post.text, 5).rows.map((row) => row.product)));
+}
 
 type AlertRule = { pattern: RegExp; label: string };
 

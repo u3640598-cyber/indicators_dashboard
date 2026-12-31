@@ -1,8 +1,22 @@
 {
-  "current": "v1.6.0",
+  "current": "v1.7.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.7.0",
+      "name": "Alert Product Lens",
+      "releasedAt": "2026-12-31",
+      "summary": "Alert 小组件与悬浮铃铛新增产品范围筛选（当前页产品 / 全部产品），每条提醒显示与 Perspectives 帖子一致的产品 tag；解决洪灝等港股帖子因宏观关键词出现在 SPX Alert 的错配观感。",
+      "highlights": [
+        "Alert 顶部小组件与铃铛弹窗均新增「当前页产品 / 全部产品」切换，默认「当前页产品」。",
+        "当前页产品映射与帖子标签同源：HSI → 恒生指数 / 港股；SPX → S&P 500；0700.HK → 腾讯 (0700.HK)。",
+        "每条消息显示该帖 Tag 中涉及的全部产品标签（例如 恒生指数 / 港股、China Macro、AI / 半导体、Oil 等），不再只显示 Alert 规则命中词。",
+        "切换到「全部产品」保留原有较宽 Alert 规则匹配（SPX 10 条 / 当前 S&P 500 产品 3 条），用于查看跨市场/宏观提醒；未读数、徽标与全部清除作用于当前筛选范围。",
+        "从帖子跳入 Alert 的 focus 高亮帖若不在当前产品范围也会保留显示，避免丢失高亮。",
+        "历史 tags v1.0.0–v1.6.0 保持不变。"
+      ]
+    },
     {
       "version": "v1.6.0",
       "name": "Data-Backed Report Tags",

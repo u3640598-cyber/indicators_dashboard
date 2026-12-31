@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { buildInstrumentAlerts, type AlertInstrumentId, type InstrumentAlert } from "./alert-matching";
+import {
+  buildInstrumentAlerts,
+  INSTRUMENT_PRODUCT_TAGS,
+  postProductTags,
+  type AlertInstrumentId,
+  type InstrumentAlert,
+} from "./alert-matching";
 import type { SocialAccount, SocialPost } from "../social/social-types";
 import { scopedStorageKey } from "../auth-store";
 
@@ -75,9 +81,23 @@ export default function AlertWidget({
   const [expanded, setExpanded] = useState(false);
   const [showFloating, setShowFloating] = useState(false);
   const [floatingOpen, setFloatingOpen] = useState(false);
+  const [productScope, setProductScope] = useState<"current" | "all">("current");
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
-  const allAlerts = useMemo(() => buildInstrumentAlerts(posts, accounts, instrumentId), [posts, accounts, instrumentId]);
-  const alerts = allAlerts;
+  const allAlerts = useMemo(
+    () => buildInstrumentAlerts(posts, accounts, instrumentId).map((alert) => ({ ...alert, products: postProductTags(alert.post) })),
+    [posts, accounts, instrumentId],
+  );
+  const scopedAlerts = useMemo(
+    () => productScope === "all"
+      ? allAlerts
+      : allAlerts.filter((alert) => alert.products.some((product) => INSTRUMENT_PRODUCT_TAGS[instrumentId].includes(product))),
+    [allAlerts, productScope, instrumentId],
+  );
+  const focusedAlert = focusPostId ? allAlerts.find((alert) => alert.post.id === focusPostId) : undefined;
+  const alerts = useMemo(
+    () => focusedAlert && !scopedAlerts.some((alert) => alert.post.id === focusedAlert.post.id) ? [focusedAlert, ...scopedAlerts] : scopedAlerts,
+    [focusedAlert, scopedAlerts],
+  );
   const unreadCount = useMemo(() => alerts.filter((alert) => !readIds.has(alert.post.id)).length, [alerts, readIds]);
   const pinned = focusPostId ? alerts.find((alert) => alert.post.id === focusPostId) : undefined;
   const base = expanded ? alerts : alerts.slice(0, 2);
@@ -101,7 +121,7 @@ export default function AlertWidget({
 
   function clearAllAlerts() {
     updateReadIds((next) => {
-      for (const alert of allAlerts) next.add(alert.post.id);
+      for (const alert of alerts) next.add(alert.post.id);
     });
   }
 
@@ -133,7 +153,7 @@ export default function AlertWidget({
     return () => clearTimeout(timer);
   }, [instrumentId, pinned]);
 
-  function renderAlertItem({ post, account, matched }: InstrumentAlert, prefix: string) {
+  function renderAlertItem({ post, account, products }: InstrumentAlert & { products: string[] }, prefix: string) {
     const isRead = readIds.has(post.id);
     return (
       <li
@@ -151,7 +171,7 @@ export default function AlertWidget({
           </span>
           <span className="alert-widget-text">{post.text}</span>
           <span className="alert-widget-tags">
-            {matched.slice(0, 3).map((label) => <span key={label}>{label}</span>)}
+            {products.map((product) => <span key={product} className="alert-product-tag" title="该帖 Tag 中涉及的产品">{product}</span>)}
             <em>↗ 到 Perspectives 查看原帖</em>
           </span>
         </a>
@@ -168,6 +188,36 @@ export default function AlertWidget({
           </button>
         )}
       </li>
+    );
+  }
+
+  function renderScopeSwitch() {
+    const currentProducts = INSTRUMENT_PRODUCT_TAGS[instrumentId].join(" / ");
+    return (
+      <div className="alert-scope-row" role="group" aria-label="Alert 产品筛选">
+        <span className="alert-scope-label">产品范围</span>
+        <div className="alert-scope-tabs">
+          <button
+            type="button"
+            className={`alert-scope-tab${productScope === "current" ? " active" : ""}`}
+            aria-pressed={productScope === "current"}
+            onClick={() => setProductScope("current")}
+            title={`只显示 Tag 含「${currentProducts}」的帖子`}
+          >
+            当前页产品
+          </button>
+          <button
+            type="button"
+            className={`alert-scope-tab${productScope === "all" ? " active" : ""}`}
+            aria-pressed={productScope === "all"}
+            onClick={() => setProductScope("all")}
+            title="显示 Alert 规则匹配到的全部产品 / 宏观帖子"
+          >
+            全部产品
+          </button>
+        </div>
+        <span className="alert-scope-current" title={`当前页面产品：${currentProducts}`}>{currentProducts}</span>
+      </div>
     );
   }
 
@@ -188,8 +238,13 @@ export default function AlertWidget({
             <a className="alert-widget-all" href="#perspectives/social">Perspectives →</a>
           </div>
         </div>
+        {renderScopeSwitch()}
         {alerts.length === 0 ? (
-          <p className="alert-widget-empty">暂无与 {instrumentName} 相关的帖子</p>
+          <p className="alert-widget-empty">
+            {allAlerts.length > 0 && productScope === "current"
+              ? `当前页产品（${INSTRUMENT_PRODUCT_TAGS[instrumentId].join(" / ")}）暂无相关提醒，可切换到「全部产品」查看跨市场 / 宏观提醒`
+              : `暂无与 ${instrumentName} 相关的帖子`}
+          </p>
         ) : (
           <ul className="alert-widget-list">
             {visible.map((alert) => renderAlertItem(alert, "alert-widget-item"))}
@@ -232,8 +287,13 @@ export default function AlertWidget({
                   <button type="button" className="icon-button alert-popover-close" aria-label="关闭 Alert 弹窗" onClick={() => setFloatingOpen(false)}>×</button>
                 </div>
               </div>
+              {renderScopeSwitch()}
               {alerts.length === 0 ? (
-                <p className="alert-widget-empty">暂无与 {instrumentName} 相关的帖子。新帖到达后这里会自动更新。</p>
+                <p className="alert-widget-empty">
+                  {allAlerts.length > 0 && productScope === "current"
+                    ? `当前页产品（${INSTRUMENT_PRODUCT_TAGS[instrumentId].join(" / ")}）暂无相关提醒，可切换到「全部产品」查看跨市场 / 宏观提醒。`
+                    : `暂无与 ${instrumentName} 相关的帖子。新帖到达后这里会自动更新。`}
+                </p>
               ) : (
                 <ul className="alert-widget-list alert-popover-list">
                   {alerts.map((alert) => renderAlertItem(alert, "alert-bell-item"))}

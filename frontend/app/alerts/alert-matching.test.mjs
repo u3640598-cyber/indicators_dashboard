@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ALERT_RULES, buildInstrumentAlerts, matchInstrumentPost } from "./alert-matching.ts";
+import { ALERT_RULES, INSTRUMENT_PRODUCT_TAGS, buildInstrumentAlerts, matchInstrumentPost, postProductTags } from "./alert-matching.ts";
 
 const snapshot = JSON.parse(readFileSync(new URL("../../../data/social_demo.json", import.meta.url), "utf8"));
 
@@ -30,4 +30,17 @@ test("matching is case-insensitive, multi-label and rule-driven", () => {
   for (const id of Object.keys(ALERT_RULES)) {
     assert.ok(ALERT_RULES[id].length >= 4);
   }
+});
+
+test("alert product tags use the same taxonomy as Social post tags and can scope by current page product", () => {
+  assert.deepEqual(INSTRUMENT_PRODUCT_TAGS.hsi, ["恒生指数 / 港股"]);
+  assert.deepEqual(INSTRUMENT_PRODUCT_TAGS.spx, ["S&P 500"]);
+  const hkPost = snapshot.posts.find((post) => post.accountId === "honghao" && post.text.includes("Monthly Market Call")) ?? snapshot.posts.find((post) => post.accountId === "honghao");
+  const products = postProductTags(hkPost);
+  assert.ok(products.includes("恒生指数 / 港股"), `expected HK product tag, got ${products.join(", ")}`);
+  const hsiScoped = buildInstrumentAlerts(snapshot.posts, snapshot.accounts, "hsi").filter((alert) => postProductTags(alert.post).some((product) => INSTRUMENT_PRODUCT_TAGS.hsi.includes(product)));
+  const spxScoped = buildInstrumentAlerts(snapshot.posts, snapshot.accounts, "spx").filter((alert) => postProductTags(alert.post).some((product) => INSTRUMENT_PRODUCT_TAGS.spx.includes(product)));
+  assert.ok(hsiScoped.length > 0);
+  assert.ok(spxScoped.length > 0);
+  assert.ok(spxScoped.length < buildInstrumentAlerts(snapshot.posts, snapshot.accounts, "spx").length);
 });

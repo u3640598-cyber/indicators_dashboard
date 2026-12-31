@@ -868,3 +868,12 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px
 .data-value-tag { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px solid #f0c993; border-radius: 0 3px 3px 0; background: #fff5e8; color: #9a4a00; font-size: 9.5px; font-weight: 700; line-height: 1.55; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .data-basis-block { margin: 7px 0 4px; padding: 7px 8px; border: 1px solid #e5e9ef; border-radius: 3px; background: #fafbfd; }
 .data-basis-block .data-pair-tags { margin-top: 4px; }
+
+/* Alert product scope filter + per-message product tags */
+.alert-scope-row { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 7px; margin: 5px 0 4px; padding-top: 5px; border-top: 1px solid #eef0f3; }
+.alert-scope-label { color: #6b7280; font-size: 9px; font-weight: 600; }
+.alert-scope-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: 4px; background: #f1f4f8; }
+.alert-scope-tab { padding: 2px 7px; border: none; border-radius: 3px; background: transparent; color: #6b7280; font: inherit; font-size: 9px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.alert-scope-tab.active { background: #fff; color: #0a479f; box-shadow: 0 1px 2px rgba(1, 37, 81, .12); }
+.alert-scope-current { max-width: 125px; margin-left: auto; overflow: hidden; color: #6b7280; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
+.alert-product-tag { border: 1px solid #c3e1e3; background: #eaf6f6 !important; color: #0a5f7a !important; }
