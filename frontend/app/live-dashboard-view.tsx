@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import AlertWidget from "./alerts/alert-widget";
+import type { SocialAccount, SocialPost } from "./social/social-types";
 
 export const LIVE_DASHBOARD_URL = "https://leung-yat-hei.github.io/indicators_dashboard/";
 export const LIVE_DASHBOARD_ORIGIN = "https://leung-yat-hei.github.io";
@@ -11,7 +13,15 @@ export const LIVE_DASHBOARD_ORIGIN = "https://leung-yat-hei.github.io";
  * every redeploy on his side is shown here in real time without merging the
  * two repositories.
  */
-export default function HsiLiveDashboard() {
+export default function HsiLiveDashboard({
+  socialAccounts,
+  socialPosts,
+  focusAlertId = "",
+}: {
+  socialAccounts: SocialAccount[];
+  socialPosts: SocialPost[];
+  focusAlertId?: string;
+}) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeHeight, setIframeHeight] = useState<number | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -58,6 +68,15 @@ export default function HsiLiveDashboard() {
           style={{ width: "100%", height: iframeHeight ? `${iframeHeight}px` : "100vh", border: "none", display: "block" }}
         />
       </div>
+      <AlertWidget
+        instrumentId="hsi"
+        instrumentName="恒生指数（HSI）"
+        posts={socialPosts}
+        accounts={socialAccounts}
+        focusPostId={focusAlertId}
+        alwaysShowFloating
+        hideInline
+      />
     </main>
   );
 }

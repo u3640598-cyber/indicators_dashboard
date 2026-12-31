@@ -71,12 +71,16 @@ export default function AlertWidget({
   posts,
   accounts,
   focusPostId = "",
+  alwaysShowFloating = false,
+  hideInline = false,
 }: {
   instrumentId: AlertInstrumentId;
   instrumentName: string;
   posts: SocialPost[];
   accounts: SocialAccount[];
   focusPostId?: string;
+  alwaysShowFloating?: boolean;
+  hideInline?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [showFloating, setShowFloating] = useState(false);
@@ -129,12 +133,16 @@ export default function AlertWidget({
     const onScroll = () => {
       const shouldShow = window.scrollY > 240;
       setShowFloating(shouldShow);
-      if (!shouldShow) setFloatingOpen(false);
+      if (!shouldShow && !alwaysShowFloating) setFloatingOpen(false);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [alwaysShowFloating]);
+
+  useEffect(() => {
+    if (alwaysShowFloating && focusPostId) setFloatingOpen(true);
+  }, [alwaysShowFloating, focusPostId]);
 
   useEffect(() => {
     if (!floatingOpen) return;
@@ -148,10 +156,12 @@ export default function AlertWidget({
   useEffect(() => {
     if (!pinned) return;
     const timer = setTimeout(() => {
-      document.getElementById(`alert-widget-item-${instrumentId}-${pinned.post.id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const target = document.getElementById(`alert-widget-item-${instrumentId}-${pinned.post.id}`)
+        ?? document.getElementById(`alert-bell-item-${instrumentId}-${pinned.post.id}`);
+      target?.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }, 250);
     return () => clearTimeout(timer);
-  }, [instrumentId, pinned]);
+  }, [instrumentId, pinned, floatingOpen]);
 
   function renderAlertItem({ post, account, products }: InstrumentAlert & { products: string[] }, prefix: string) {
     const isRead = readIds.has(post.id);
@@ -223,7 +233,7 @@ export default function AlertWidget({
 
   return (
     <>
-      <aside className="alert-widget" aria-label={`${instrumentName} 相关提醒`}>
+      {!hideInline && <aside className="alert-widget" aria-label={`${instrumentName} 相关提醒`}>
         <div className="alert-widget-top">
           <div className="alert-widget-heading">
             <span className="alert-widget-dot" aria-hidden="true" />
@@ -255,9 +265,9 @@ export default function AlertWidget({
             {expanded ? "收起提醒" : `全部 ${alerts.length} 条提醒`}
           </button>
         )}
-      </aside>
+      </aside>}
 
-      {showFloating && (
+      {(showFloating || alwaysShowFloating) && (
         <div className="alert-floating">
           <button
             type="button"

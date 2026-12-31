@@ -1,8 +1,22 @@
 {
-  "current": "v1.7.0",
+  "current": "v1.8.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.8.0",
+      "name": "HSI Alert Bell",
+      "releasedAt": "2026-12-31",
+      "summary": "在不改动 Terrence 外部 HSI iframe 的前提下，为 HSI 页面增加常驻 Alert 铃铛：读取同一份 Social 数据，按当前页产品（恒生指数 / 港股）筛选、显示产品 tag、未读徽标与完整提醒弹窗。",
+      "highlights": [
+        "HSI iframe 页右上角新增常驻悬浮 Alert 铃铛（`alert-widget.tsx` 新增 alwaysShowFloating / hideInline，`live-dashboard-view.tsx` 传入 HSI 的 accounts/posts/focusAlertId）。",
+        "因外部 iframe 内部滚动父页面不会收到 scroll 事件，HSI 铃铛始终显示（含滚动前），不再依赖父页面滚动阈值。",
+        "HSI 铃铛沿用 Alert 产品范围筛选默认当前页产品 → 恒生指数 / 港股；当前 HSI 12/12 条均有相关产品 tag，徽标超过 10 显示 10+。",
+        "点击铃铛打开完整 Alert 弹窗：未读/总数、产品标签、当前/全部产品切换、清除逻辑与 Perspective 跳转都保留。",
+        "从 Social 帖子点 ← HSI Indicator 带 `?alert=<postId>` 进入 HSI 时自动打开铃铛弹窗并高亮/滚动到对应提醒。",
+        "Terrence 外部仪表盘本身保持原样未改；历史 tags v1.0.0–v1.7.0 保持不变。"
+      ]
+    },
     {
       "version": "v1.7.0",
       "name": "Alert Product Lens",

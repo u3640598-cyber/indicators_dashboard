@@ -271,7 +271,7 @@ export default function PanelShell({ spx, ticker, social, reports, dataReach, ve
       <div id="panel-content" key={currentUser?.id ?? "guest"} role="tabpanel" aria-labelledby={route.top === "indicators" ? "tab-indicators" : "tab-perspectives"}>
         {route.top === "indicators" && route.indicatorsTab === "indices" && (
           route.indexId === "hsi"
-            ? <HsiLiveDashboard />
+            ? <HsiLiveDashboard socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
             : <AssetDashboard profile={spx.profile} records={spx.records} indicators={spx.indicators} spxBreadth={spx.breadth} fredSpread={spx.fredSpread} dataReach={dataReach} socialAccounts={socialData.accounts} socialPosts={socialData.posts} focusAlertId={route.focusAlertId} />
         )}
         {route.top === "indicators" && route.indicatorsTab === "ticker" && (

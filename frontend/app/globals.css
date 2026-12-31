@@ -746,6 +746,11 @@ footer { display: flex; justify-content: space-between; gap: 12px; padding: 20px
 .live-dashboard-strip-label strong { color: #012551; font-weight: 600; }
 .hsi-live-view { padding-top: 4px; }
 .hsi-live-frame iframe { min-height: 100vh; }
+.hsi-live-view { position: relative; }
+.hsi-live-view .alert-floating { position: absolute; top: 48px; right: 10px; z-index: 40; }
+@media (max-width: 767px) {
+  .hsi-live-view .alert-floating { top: 70px; right: 8px; }
+}
 @media (max-width: 767px) {
   .live-dashboard-head { align-items: flex-start; flex-direction: column; }
 }
