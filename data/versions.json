@@ -1,8 +1,21 @@
 {
-  "current": "v1.8.0",
+  "current": "v1.9.0",
   "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
   "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
   "versions": [
+    {
+      "version": "v1.9.0",
+      "name": "Broker Research",
+      "releasedAt": "2026-12-31",
+      "summary": "将免费公开的券商研究入口加入定时公开报告源：Schwab Weekly Trader's Outlook（公开 HTML）、Fidelity Viewpoints Market Sense（公开 PDF，扫描最近周二）、Interactive Brokers IBKR Campus Traders' Insight 最新两篇市场洞察（公开 HTML）。自动公开报告由 15 增至 19，Report View 共 28 张卡（9 Demo + 19 auto）。",
+      "highlights": [
+        "Schwab — Weekly Trader's Outlook：官方公开页 `https://www.schwab.com/learn/story/weekly-traders-outlook`，更新 HEADERS 为完整浏览器请求头后 Akamai 返回 200；最新 2026-12-18，提取公开正文为文本报告；当前数据对 S&P 500 Weekly +3.2%、Annual Core Inflation 4.9%、10Y UST Yield 4.989%。",
+        "Fidelity — Fidelity Viewpoints: Market Sense：直连公开 PDF `fidelity.com/bin-public/.../MMDDYY_Market-Sense-download.pdf`，从最近 12 个周二回溯抓最新可取得的一期；最新 2026-12-15（7页）下载保存 PDF；数据对 S&P 500 YTD Total Return +4.4%。",
+        "Interactive Brokers — IBKR Campus Traders' Insight：公开栏目 `https://www.interactivebrokers.com/campus/traders-insight/` 取 IBKR Market Insights 最新两篇（2026-12-30《Maybe Don't Insult Your Customers》、2026-12-28《It's Nvidia's Market. Here's the Proof》）为文本报告；前者数据对 S&P 500 Sectors Lower 11 of 11、Decliners / Advancers >2.5:1；IBKR 客户研究终端/演示账户内部内容不做绕过抓取。",
+        "Charles Schwab 的 Schwab Market Insights / Fidelity US 网页 HTML 仍受 Akamai 403 限制；仅使用已验证可直接取得的公开来源，不绕过登录或付费墙。Schwab Asset Management 403 未纳入；Fidelity UK 季度 PDF 可取得但非周度暂未纳入。",
+        "当前 Report View 28 卡（9 Demo + 19 auto）；带数据依据 tag 对的报告 20/28；历史 tags v1.0.0–v1.8.0 保持不变。"
+      ]
+    },
     {
       "version": "v1.8.0",
       "name": "HSI Alert Bell",

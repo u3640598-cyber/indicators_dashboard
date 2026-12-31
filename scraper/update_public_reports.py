@@ -16,6 +16,9 @@ Fixed public sources only (no paid/licensed research API is bypassed):
   * Amundi Weekly Market Directions (official listing -> HTML article)
   * HSBC Asset Management Investment Weekly (HK listing -> HTML article)
   * Edward Jones Weekly Market Update / Weekly market wrap (rolling HTML page)
+  * Charles Schwab Weekly Trader's Outlook (public research article; browser-like headers required)
+  * Fidelity Viewpoints Market Sense weekly PDF (direct public PDF; recent Tuesdays scanned)
+  * Interactive Brokers IBKR Campus Traders' Insight market insights (public HTML articles)
   * Brookfield Investment Outlook (official page -> PDF; skipped when it is
     already bundled unchanged in the demo report library)
 
@@ -51,8 +54,17 @@ DATA_REACH_PUBLIC_DIR = PUBLIC_DIR / "data-reach"
 AUTO_REPORTS_FILE = DATA_DIR / "public_reports.json"
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36",
-    "Accept": "text/html,application/xhtml+xml,application/pdf,*/*",
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Sec-Fetch-Dest": "document",
+    "Sec-Fetch-Mode": "navigate",
+    "Sec-Fetch-Site": "none",
+    "Sec-Fetch-User": "?1",
+    "Upgrade-Insecure-Requests": "1",
+    "Sec-CH-UA": '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
+    "Sec-CH-UA-Mobile": "?0",
+    "Sec-CH-UA-Platform": '"Windows"',
 }
 
 FACTSET_BASE = "https://advantage.factset.com/hubfs/Website/Resources%20Section/Research%20Desk/Earnings%20Insight/"
@@ -79,10 +91,15 @@ AMUNDI_ORIGIN = "https://www.amundi.com"
 HSBC_AM_LIST = "https://www.assetmanagement.hsbc.com.hk/en/institutional-investor/news-and-insights"
 HSBC_AM_ORIGIN = "https://www.assetmanagement.hsbc.com.hk"
 EDWARD_JONES_PAGE = "https://www.edwardjones.com/us-en/market-news-insights/stock-market-news/stock-market-weekly-update"
+SCHWAB_WEEKLY_PAGE = "https://www.schwab.com/learn/story/weekly-traders-outlook"
+FIDELITY_MARKET_SENSE_BASE = "https://www.fidelity.com/bin-public/600_Fidelity_Com_English/documents/learning-center/{date}_Market-Sense-download.pdf"
+IBKR_TRADERS_INSIGHT_LIST = "https://www.interactivebrokers.com/campus/traders-insight/"
+IBKR_ORIGIN = "https://www.interactivebrokers.com"
 
 AUTO_LIMITS = {
     "BlackRock": 3, "Apollo": 2, "Brookfield": 1, "MS": 2, "BofA": 2, "JPM": 2, "GS": 2, "Nomura": 2,
     "First Trust": 2, "Wells Fargo": 2, "TD": 2, "Scotiabank": 2, "Amundi": 2, "HSBC": 2, "Edward Jones": 2,
+    "Schwab": 2, "Fidelity": 2, "IBKR": 2,
 }
 
 
@@ -717,6 +734,7 @@ def add_buyside_or_sellside_pdf_report(
         "Wells Fargo": "wells-fargo-investment-strategy",
         "TD": "td-weekly-bottom-line",
         "Scotiabank": "scotiabank-global-week-ahead",
+        "Fidelity": "fidelity-market-sense",
     }.get(institution, institution.lower().replace(" ", "-"))
     report_id = f"auto-{prefix}-{date_text}"
     reports = list(public_bundle.get("reports", []))
@@ -998,6 +1016,132 @@ def update_edward_jones(public_bundle: dict) -> tuple[bool, str]:
     return (True, f"Edward Jones: added Weekly Market Update {date_text}") if added else (False, f"Edward Jones: already have {date_text}")
 
 
+def update_schwab_weekly(public_bundle: dict) -> tuple[bool, str]:
+    soup = BeautifulSoup(get(SCHWAB_WEEKLY_PAGE, timeout=60).text, "html.parser")
+    main = soup.select_one("main") or soup
+    flat = clean_space(main.get_text(" ", strip=True))
+    date_match = re.search(
+        r"(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{1,2}),?\s+(20\d\d)",
+        flat,
+    )
+    if not date_match:
+        return False, "Schwab: no article date found on Weekly Trader's Outlook page"
+    date_text = parse_month_date(f"{date_match.group(1)} {date_match.group(2)}, {date_match.group(3)}")
+    if not date_text:
+        return False, "Schwab: cannot parse Weekly Trader's Outlook date"
+    title_node = soup.find("h1")
+    title = clean_space(title_node.get_text(" ", strip=True)) if title_node else meta_content(soup, "og:title")
+    title = title or "Weekly Trader's Outlook"
+    paragraphs: list[str] = []
+    for raw in main.find_all("p"):
+        paragraph = clean_space(raw.get_text(" ", strip=True))
+        if len(paragraph) < 55 or paragraph in paragraphs:
+            continue
+        paragraphs.append(paragraph)
+    body = "\n".join(paragraphs)
+    body = f"Charles Schwab — Weekly Trader's Outlook\n{title}\n{date_text}\n{body}"
+    added = add_text_article_report(
+        public_bundle,
+        institution="Schwab",
+        title=title,
+        date_text=date_text,
+        source_url=SCHWAB_WEEKLY_PAGE,
+        side="Sellside",
+        department="Charles Schwab · Schwab Center for Financial Research — Weekly Trader's Outlook",
+        report_type="Weekly Trader's Outlook",
+        text=body,
+        prefix="schwab-weekly-traders-outlook",
+    )
+    return (True, f"Schwab: added Weekly Trader's Outlook {date_text}") if added else (False, f"Schwab: already have {date_text}")
+
+
+def update_fidelity_market_sense(public_bundle: dict) -> tuple[bool, str]:
+    today = datetime.now(timezone.utc).date()
+    candidate = today - timedelta(days=(today.weekday() - 1) % 7)
+    existing_ids = {report.get("id") for report in public_bundle.get("reports", [])}
+    for _ in range(12):
+        date_text = candidate.isoformat()
+        report_id = f"auto-fidelity-market-sense-{date_text}"
+        if report_id in existing_ids:
+            return False, f"Fidelity: already have Market Sense {date_text}"
+        pdf_url = FIDELITY_MARKET_SENSE_BASE.format(date=candidate.strftime("%m%d%y"))
+        try:
+            response = requests.get(pdf_url, headers=HEADERS, timeout=50)
+        except requests.RequestException:
+            candidate -= timedelta(days=7)
+            continue
+        if response.status_code == 200 and response.content.startswith(b"%PDF-"):
+            return add_buyside_or_sellside_pdf_report(
+                public_bundle,
+                institution="Fidelity",
+                title="Fidelity Viewpoints: Market Sense",
+                date_text=date_text,
+                filename="fidelity-market-sense.pdf",
+                pdf_url=pdf_url,
+                source_url=pdf_url,
+                side="Buyside",
+                department="Fidelity Viewpoints · Market Sense (Fidelity Investments)",
+                report_type="Market Sense Weekly",
+                max_pages=4,
+            )
+        candidate -= timedelta(days=7)
+    return False, "Fidelity: no accessible Market Sense PDF found in recent Tuesdays"
+
+
+def update_ibkr_campus(public_bundle: dict) -> tuple[bool, str]:
+    soup = BeautifulSoup(get(IBKR_TRADERS_INSIGHT_LIST, timeout=60).text, "html.parser")
+    article_urls: list[str] = []
+    for anchor in soup.find_all("a", href=True):
+        href = str(anchor["href"]).split("#")[0].split("?")[0]
+        if "/campus/traders-insight/ibkr-market-insights/" not in href:
+            continue
+        full_url = urljoin(IBKR_ORIGIN, href)
+        if full_url not in article_urls:
+            article_urls.append(full_url)
+        if len(article_urls) >= 2:
+            break
+    if not article_urls:
+        return False, "IBKR: no IBKR Market Insights articles found on Campus listing"
+    changed = False
+    messages: list[str] = []
+    for article_url in article_urls:
+        slug = article_url.rstrip("/").rsplit("/", 1)[-1]
+        try:
+            article = BeautifulSoup(get(article_url, timeout=60).text, "html.parser")
+            published = meta_content(article, "article:published_time")
+            date_match = re.match(r"(20\d\d-\d\d-\d\d)", published)
+            if not date_match:
+                messages.append(f"{slug}: no published date")
+                continue
+            date_text = date_match.group(1)
+            heading = article.find("h1")
+            title = clean_space(heading.get_text(" ", strip=True)) if heading else meta_content(article, "og:title").split("|")[0].strip()
+            title = title or "IBKR Market Insights"
+            main = article.select_one("main") or article.select_one("article")
+            body = clean_space(main.get_text(" ", strip=True)) if main else ""
+            body = f"Interactive Brokers — IBKR Campus, Traders' Insight\n{title}\n{date_text}\n{body}"
+            added = add_text_article_report(
+                public_bundle,
+                institution="IBKR",
+                title=title,
+                date_text=date_text,
+                source_url=article_url,
+                side="Sellside",
+                department="Interactive Brokers · IBKR Campus — Traders' Insight",
+                report_type="Traders' Insight",
+                text=body,
+                prefix=f"ibkr-campus-{slug}",
+            )
+            if added:
+                changed = True
+                messages.append(f"added {title[:48]} {date_text}")
+        except Exception as exc:
+            messages.append(f"{slug}: {type(exc).__name__}: {str(exc)[:70]}")
+    if changed:
+        return True, "IBKR: " + "; ".join(messages)
+    return False, "IBKR: " + ("; ".join(messages) if messages else "already have latest market insights")
+
+
 def extract_data_tags(institution: str, text: str, title: str = "") -> list[dict]:
     """Return 1-3 (data name, numeric value) tag pairs used as the report's evidence."""
     flat = clean_space(text)
@@ -1111,6 +1255,29 @@ def extract_data_tags(institution: str, text: str, title: str = "") -> list[dict
         if match:
             add("Europe AI Compute Share", match.group(1))
             add("US AI Compute Share", match.group(2))
+    elif institution == "Schwab":
+        match = first(r"SPX is on track to be (up|down) roughly ([\d.]+%) this week")
+        if match:
+            sign = "+" if match.group(1) == "up" else "-"
+            add("S&P 500 Weekly", f"{sign}{match.group(2)}")
+        match = first(r"annual core \(([\d.]+%)\)")
+        if match:
+            add("Annual Core Inflation", match.group(1))
+        match = first(r"10-year yields?[^.]{0,65}?\(([\d.]+%)")
+        if match:
+            add("10Y UST Yield", match.group(1))
+    elif institution == "Fidelity":
+        match = first(r"S&P 500[^.]{0,160}?([+-]?\d+(?:\.\d+)?)\s*%\s*total return")
+        if match:
+            value = match.group(1)
+            add("S&P 500 YTD Total Return", f"+{value}%" if not value.startswith(("+", "-")) else f"{value}%")
+    elif institution == "IBKR":
+        match = first(r"all (\d+) S&P 500 \(SPX\) sectors are lower")
+        if match:
+            add("S&P 500 Sectors Lower", f"{match.group(1)} of {match.group(1)}")
+        match = first(r"declining stocks are outpacing advancers by more than ([\d.]+):1")
+        if match:
+            add("Decliners / Advancers", f">{match.group(1)}:1")
     return pairs
 
 
@@ -1139,6 +1306,9 @@ def main() -> int:
         ("Amundi", lambda: update_amundi(public_bundle)),
         ("HSBC", lambda: update_hsbc_am(public_bundle)),
         ("Edward Jones", lambda: update_edward_jones(public_bundle)),
+        ("Schwab", lambda: update_schwab_weekly(public_bundle)),
+        ("Fidelity", lambda: update_fidelity_market_sense(public_bundle)),
+        ("IBKR", lambda: update_ibkr_campus(public_bundle)),
         ("Brookfield", lambda: update_brookfield(public_bundle)),
     ):
         try:
