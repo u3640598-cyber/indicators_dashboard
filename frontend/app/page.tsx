@@ -11,6 +11,7 @@ import { parseVolatilityData } from "./volatility-data";
 import type { SocialSnapshot } from "./social/social-types";
 import type { DemoReportBundle } from "./reports/reports-types";
 import type { DataReachBundle } from "./data-reach-types";
+import type { VersionBundle } from "./version-types";
 
 async function loadJson(filename: string): Promise<unknown> {
   return JSON.parse(await readFile(path.join(process.cwd(), "..", "data", filename), "utf8"));
@@ -52,6 +53,13 @@ function assertDataReachBundle(json: unknown): DataReachBundle {
   return json as DataReachBundle;
 }
 
+function assertVersionBundle(json: unknown): VersionBundle {
+  if (!json || typeof json !== "object" || !("current" in json) || !("versions" in json) || !Array.isArray(json.versions)) {
+    throw new Error("Invalid versions JSON");
+  }
+  return json as VersionBundle;
+}
+
 export default function Home() {
   return (
     <Suspense fallback={<main className="dashboard">正在加载市场数据…</main>}>
@@ -77,6 +85,7 @@ async function PanelServer() {
     socialJson,
     reportsJson,
     dataReachJson,
+    versionsJson,
   ] = await Promise.all([
     loadJson("hsi_20y_daily.json"),
     loadJson("hsi_indicators.json"),
@@ -93,6 +102,7 @@ async function PanelServer() {
     loadJson("social_demo.json"),
     loadJson("reports_demo.json"),
     loadJson("data_reach_spx.json"),
+    loadJson("versions.json"),
   ]);
 
   // Keep the original upstream HSI contract and validation untouched.
@@ -126,6 +136,7 @@ async function PanelServer() {
       social={assertSocialSnapshot(socialJson)}
       reports={assertReportBundle(reportsJson)}
       dataReach={assertDataReachBundle(dataReachJson)}
+      versions={assertVersionBundle(versionsJson)}
     />
   );
 }

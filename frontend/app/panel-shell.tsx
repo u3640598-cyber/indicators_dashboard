@@ -13,6 +13,8 @@ import ReportsView from "./reports/reports-view";
 import type { DemoReportBundle } from "./reports/reports-types";
 import HsiLiveDashboard from "./live-dashboard-view";
 import type { DataReachBundle } from "./data-reach-types";
+import VersionControl from "./version-control";
+import type { VersionBundle } from "./version-types";
 
 type TopSection = "indicators" | "perspectives";
 type IndicatorsTab = "indices" | "ticker";
@@ -96,9 +98,10 @@ export type PanelShellProps = {
   social: SocialSnapshot;
   reports: DemoReportBundle;
   dataReach: DataReachBundle;
+  versions: VersionBundle;
 };
 
-export default function PanelShell({ spx, ticker, social, reports, dataReach }: PanelShellProps) {
+export default function PanelShell({ spx, ticker, social, reports, dataReach, versions }: PanelShellProps) {
   const [route, setRoute] = useState<PanelRoute>(DEFAULT_ROUTE);
   const [ready, setReady] = useState(false);
   const [socialData, setSocialData] = useState<SocialDataState>(() => ({
@@ -139,7 +142,10 @@ export default function PanelShell({ spx, ticker, social, reports, dataReach }: 
           <span>市场观察</span>
           <span className="brand-suffix">Panel</span>
         </div>
-        <div className="topbar-context">投研工作台 <span>/</span> 历史日度数据 · 观点与研报</div>
+        <div className="topbar-right">
+          <div className="topbar-context">投研工作台 <span>/</span> 历史日度数据 · 观点与研报</div>
+          <VersionControl bundle={versions} />
+        </div>
       </header>
 
       <nav className="primary-nav" aria-label="Panel 主导航">

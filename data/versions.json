@@ -1,0 +1,20 @@
+{
+  "current": "v1.0.0",
+  "repoUrl": "https://github.com/u3640598-cyber/indicators_dashboard",
+  "releasesUrl": "https://github.com/u3640598-cyber/indicators_dashboard/releases",
+  "versions": [
+    {
+      "version": "v1.0.0",
+      "name": "Data Reach Baseline",
+      "releasedAt": "2026-12-31",
+      "summary": "首个正式基线版本：市场指标与观点研报工作台已完成，SPX 加入 FactSet Data Reach 基本面专区，并内置版本历史中心。",
+      "highlights": [
+        "Indicators：SPX / 0700.HK 指标、S&P 500 市场宽度、FRED 10Y–2Y 利差；HSI 通过 iframe 实时嵌入 Terrence Dashboard。",
+        "Perspectives：Social Media Tag / 账号 Filter（5 位跟踪人物、103 条快照）与 Report View（Buyside 4 份 + Sellside 5 份，共 9 份报告）。",
+        "Alert 铃铛、单条 / 全部清除（消息保留、只移除未读红点）以及 Indicator ↔ Social 双向跳转。",
+        "Report View 智能体 API 来源：机构 × 文件类型命名、重复追加（1）、BlackRock Weekly Commentary 官方 PDF 下载；API 备注默认「本网站」。",
+        "SPX Data Reach 基本面数据专区：5 篇 FactSet Earnings Insight PDF，含 FactSet / 季度 / EPS / P/E 标签、摘要与页内预览。"
+      ]
+    }
+  ]
+}
