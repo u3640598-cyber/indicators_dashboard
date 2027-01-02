@@ -3,9 +3,25 @@
     "agentLabel": "GitHub Actions · 公开来源批量智能体（本地规则）",
     "description": "Fixed public sources refreshed by GitHub Actions; no paid research API is bypassed and no API key is stored in the browser.",
     "count": 21,
-    "updatedAt": "2027-01-01T03:00:18+00:00"
+    "updatedAt": "2027-01-02T02:49:22+00:00"
   },
   "reports": [
+    {
+      "id": "auto-apollo-daily-spark-2027-01-01",
+      "institution": "Apollo",
+      "title": "High-Grade Credit: Resilient Through the Cycle",
+      "publishedDate": "2027-01-01",
+      "pages": null,
+      "reportType": "Macro Commentary",
+      "fileName": null,
+      "publicPdf": null,
+      "sourceUrl": "https://www.apollo.com/wealth/insights-news/insights/daily-spark/high-grade-credit-resilient-through-the-cycle",
+      "side": "Buyside",
+      "department": "Apollo Global Management · Chief Economist / The Daily Spark",
+      "text": "High-Grade Credit: Resilient Through the Cycle\n2027-01-01\nEven when GDP shrinks, high-quality investment-grade spreads widen only about 20 basis points on average, compared with roughly 70 for high yield, which shows that high-quality credit offers resilience through the cycle. Thanks to my colleague Shobhit Gupta for the chart.\nSource: Apollo Chief Economist / The Daily Spark (Apollo Global Management)\nSources: Shobhit Gupta, Bloomberg, Apollo Analysts, Apollo Chief Economist",
+      "source": "auto-agent",
+      "dataTags": []
+    },
     {
       "id": "auto-apollo-daily-spark-2026-12-31",
       "institution": "Apollo",
@@ -56,27 +72,6 @@
         {
           "name": "10Y UST Yield",
           "value": "5.175%"
-        }
-      ]
-    },
-    {
-      "id": "auto-apollo-daily-spark-2026-12-30",
-      "institution": "Apollo",
-      "title": "Social Security: 86 Cents Back per Dollar for the 1990s Cohort",
-      "publishedDate": "2026-12-30",
-      "pages": null,
-      "reportType": "Macro Commentary",
-      "fileName": null,
-      "publicPdf": null,
-      "sourceUrl": "https://www.apollo.com/wealth/insights-news/insights/daily-spark/social-security-86-cents-back-per-dollar-for-the-1990s-cohort",
-      "side": "Buyside",
-      "department": "Apollo Global Management · Chief Economist / The Daily Spark",
-      "text": "Social Security: 86 Cents Back per Dollar for the 1990s Cohort\n2026-12-30\nIf Social Security pays only what it can afford after its trust funds run out, people born in the 1990s are projected to get back 86 cents for every dollar they paid in, compared with $1.15 for those born in the 1950s, see chart below.\nSource: Apollo Chief Economist / The Daily Spark (Apollo Global Management)\nNote: The benefit-to-tax ratio is a comparison of the present value of benefits received over a lifetime. Payable benefits are scheduled benefits reduced as necessary to ensure that outlays do not exceed the Social Security system’s revenues once the combined balance of the Social Security trust funds is exhausted. Sources: CBO's 2026 Long-Term Projections for Social Security | Congressional Budget Office , Apollo Chief Economist",
-      "source": "auto-agent",
-      "dataTags": [
-        {
-          "name": "Benefit per $1 Paid",
-          "value": "86 cents"
         }
       ]
     },
